@@ -1,8 +1,30 @@
 # Taller al día
 
-**En desarrollo.** El plan abarca tres jornadas, del 28 al 30 de diciembre de 2026. Tengo previsto dejar el MVP listo el **30 de diciembre de 2026**.
+**En desarrollo · Fecha prevista de finalización del MVP: 30 de diciembre de 2026.**
 
 El encargado de un taller necesita saber qué vehículo debe entregar, quién está a cargo y si el cliente autorizó el presupuesto. La API y la web comparten un proceso ASP.NET Core 10. Las pruebas de integración están en tests/TallerAlDia.Tests.
+
+## Plan de desarrollo en tres jornadas
+
+### Día 1 · 28 de diciembre — Completado
+
+Preparé la API en .NET 10 y creé las tablas de usuarios, órdenes e historial mediante una migración de EF Core en SQL Server. El encargado y el técnico ya pueden iniciar sesión, crear una orden y consultar su historial desde la API.
+
+Pasaron las **8 pruebas de integración de esta jornada**. Una de ellas provoca un fallo al guardar el historial y comprueba que tampoco se guarde la orden. También verifiqué que repetir la carga inicial no duplique usuarios ni órdenes.
+
+### Día 2 · 29 de diciembre — Planificado
+
+Conectaré la interfaz web a la API para consultar pendientes, filtrar por responsable y autorización, ordenar por fecha prometida y actualizar estados. Solo el encargado podrá registrar la autorización del cliente.
+
+Comprobaré que la API rechace esa acción si la intenta un técnico (403) y que, si dos personas editan la misma versión de una orden, la segunda reciba un aviso de conflicto (409) sin sobrescribir el primer cambio. Compararé las consultas SQL al listar 1 y 50 órdenes para verificar que no se ejecute una consulta adicional por cada fila.
+
+### Día 3 · 30 de diciembre — Planificado
+
+Probaré el arranque con un solo comando desde una copia limpia del repositorio y una base nueva. Repetiré las pruebas de integración y revisaré el flujo completo con ambos roles.
+
+Completaré el manual con capturas reales y el README con las decisiones técnicas y las pruebas de cada requisito. Para cerrar la jornada, ensayaré la demostración y un cambio de código en vivo de 20 a 25 minutos.
+
+## Arranque
 
 Con SDK .NET 10, ejecutar desde la raíz:
 
@@ -41,8 +63,6 @@ El alta devuelve 201 y la dirección de consulta. El servidor determina el autor
 | 5. Sesión con dos roles | Acceso.cs y SesionConRolYSalida. Queda pendiente la acción exclusiva y el 403 |
 | 6 y 8. Migración y arranque | Migrations, Datos.cs y MigracionYDatosNoSeDuplican |
 | 7. Integración SQL Server | tests/TallerAlDia.Tests/Servidor.cs |
-
-Quedan pendientes la concurrencia, el listado con medición SQL, la autorización exclusiva, la web y el manual.
 
 ## Uso de IA
 
