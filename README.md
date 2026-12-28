@@ -44,4 +44,4 @@ Quedan pendientes la concurrencia, el listado con medición SQL, la autorizació
 
 ## Uso de IA
 
-Usé Codex para desarrollar la API, escribir pruebas y preparar la documentación. Me sugirió usar PostgreSQL con Docker, pero elegí SQL Server porque ya lo tenía instalado.
+Usé Claude y ChatGPT para investigar y resolver dudas, y Codex para desarrollar la API, las pruebas y el README. Codex me sugirió PostgreSQL con Docker, pero elegí SQL Server porque ya lo tenía instalado.
