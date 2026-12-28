@@ -44,4 +44,4 @@ Quedan pendientes la concurrencia, el listado con medición SQL, la autorizació
 
 ## Uso de IA
 
-Skydive ayudó a preparar el plan inicial. Codex participa en la implementación, las pruebas y la documentación. La propuesta inicial incluía PostgreSQL y Docker. Al revisar la consigna y el entorno, Víctor eligió SQL Server local para aprovechar la instalación existente y probar contra el mismo motor.
+Usé Codex para desarrollar la API, escribir pruebas y preparar la documentación. Me sugirió usar PostgreSQL con Docker, pero elegí SQL Server porque ya lo tenía instalado.
