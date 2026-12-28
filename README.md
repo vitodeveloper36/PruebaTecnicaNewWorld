@@ -22,7 +22,7 @@ Comprobaré que la API rechace esa acción si la intenta un técnico (403) y que
 
 Probaré el arranque con un solo comando desde una copia limpia del repositorio y una base nueva. Repetiré las pruebas de integración y revisaré el flujo completo con ambos roles.
 
-Completaré el manual con capturas reales y el README con las decisiones técnicas y las pruebas de cada requisito. Para cerrar la jornada, ensayaré la demostración y un cambio de código en vivo de 20 a 25 minutos.
+Completaré el manual con capturas reales y el README con las decisiones técnicas y las pruebas de cada requisito.
 
 ## Arranque
 
