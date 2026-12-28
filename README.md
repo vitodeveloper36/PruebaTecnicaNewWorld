@@ -1,5 +1,7 @@
 # Taller al día
 
+**En desarrollo.** El plan abarca tres jornadas, del 28 al 30 de diciembre de 2026. Tengo previsto dejar el MVP listo el **30 de diciembre de 2026**.
+
 El encargado de un taller necesita saber qué vehículo debe entregar, quién está a cargo y si el cliente autorizó el presupuesto. La API y la web comparten un proceso ASP.NET Core 10. Las pruebas de integración están en tests/TallerAlDia.Tests.
 
 Con SDK .NET 10, ejecutar desde la raíz:
