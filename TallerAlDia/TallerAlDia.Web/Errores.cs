@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 
+namespace TallerAlDia.Web;
+
 public static class Errores
 {
     public static ValidationProblemDetails Crear(int status, IDictionary<string,string[]>? campos = null)

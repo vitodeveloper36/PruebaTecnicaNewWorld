@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
+namespace TallerAlDia.Tests;
+
 public class Servidor : WebApplicationFactory<Program>
 {
     readonly string cadena = new SqlConnectionStringBuilder(

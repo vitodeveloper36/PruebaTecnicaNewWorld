@@ -1,8 +1,9 @@
 <Solution>
-  <Folder Name="/src/">
-    <Project Path="src/TallerAlDia/TallerAlDia.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/TallerAlDia.Tests/TallerAlDia.Tests.csproj" />
+  <Folder Name="/TallerAlDia/">
+    <Project Path="TallerAlDia/TallerAlDia.Dominio/TallerAlDia.Dominio.csproj" />
+    <Project Path="TallerAlDia/TallerAlDia.Aplicacion/TallerAlDia.Aplicacion.csproj" />
+    <Project Path="TallerAlDia/TallerAlDia.Infraestructura/TallerAlDia.Infraestructura.csproj" />
+    <Project Path="TallerAlDia/TallerAlDia.Web/TallerAlDia.Web.csproj" />
+    <Project Path="TallerAlDia/TallerAlDia.Tests/TallerAlDia.Tests.csproj" />
   </Folder>
 </Solution>

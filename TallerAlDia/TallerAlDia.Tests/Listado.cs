@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Xunit.Abstractions;
 
+namespace TallerAlDia.Tests;
+
 public class Listado(Servidor servidor, ITestOutputHelper salida) : IClassFixture<Servidor>
 {
     async Task<HttpClient> Entrar()
@@ -15,11 +17,15 @@ public class Listado(Servidor servidor, ITestOutputHelper salida) : IClassFixtur
     }
 
     static Orden Nueva(string responsable, int dia, string estado = "Recibida", bool autorizada = false)
-        => new() {
+    {
+        var orden = new Orden {
             Cliente = "Ana Toro", Vehiculo = "Suzuki Swift", Trabajo = "Frenos",
-            Responsable = responsable, FechaPrometida = new DateOnly(2027, 1, dia),
-            Estado = estado, Autorizada = autorizada
+            Responsable = responsable, FechaPrometida = new DateOnly(2027, 1, dia)
         };
+        orden.CambiarEstado(estado, "tecnico");
+        if (autorizada) orden.Autorizar("Correo", "encargado");
+        return orden;
+    }
 
     [Theory]
     [InlineData(1)]

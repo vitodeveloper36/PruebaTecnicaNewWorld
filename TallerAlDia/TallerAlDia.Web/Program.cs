@@ -1,8 +1,9 @@
-using Microsoft.EntityFrameworkCore;
+using TallerAlDia.Aplicacion;
+using TallerAlDia.Infraestructura;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddDbContext<TallerDb>((services, options) =>
-    options.UseSqlServer(services.GetRequiredService<IConfiguration>().GetConnectionString("Taller")));
+builder.Services.AgregarInfraestructura();
+builder.Services.AddScoped<GestionOrdenes>();
 builder.Services.AddAuthentication("Cookies").AddCookie(options =>
 {
     options.Cookie.HttpOnly = true;
@@ -28,16 +29,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
-await using (var scope = app.Services.CreateAsyncScope())
-{
-    var db = scope.ServiceProvider.GetRequiredService<TallerDb>();
-    await db.Database.MigrateAsync();
-    if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
-        await db.SembrarDemo();
-}
+await app.Services.PrepararBase(app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"));
 
 app.MapGet("/api/salud", () => Results.Ok(new { estado = "activo" }));
 app.Run();
 
 public partial class Program;
-

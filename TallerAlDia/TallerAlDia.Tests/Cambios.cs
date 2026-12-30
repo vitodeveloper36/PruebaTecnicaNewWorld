@@ -2,8 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
+namespace TallerAlDia.Tests;
+
 public class Cambios(Servidor servidor) : IClassFixture<Servidor>
 {
+    private record Lectura(byte[] Version);
+
     async Task<HttpClient> Sesion(string usuario)
     {
         var cliente = servidor.CreateClient();
@@ -38,8 +42,8 @@ public class Cambios(Servidor servidor) : IClassFixture<Servidor>
         using var tecnico = await Sesion("tecnico");
         using var encargado = await Sesion("encargado");
         var url = await Crear(tecnico);
-        var lectura1 = await tecnico.GetFromJsonAsync<Orden>(url);
-        var lectura2 = await encargado.GetFromJsonAsync<Orden>(url);
+        var lectura1 = await tecnico.GetFromJsonAsync<Lectura>(url);
+        var lectura2 = await encargado.GetFromJsonAsync<Lectura>(url);
         Assert.Equal(lectura1!.Version, lectura2!.Version);
 
         var cambio = await tecnico.PutAsJsonAsync(url + "/estado", new { estado = "En reparación", lectura1.Version });
@@ -62,7 +66,7 @@ public class Cambios(Servidor servidor) : IClassFixture<Servidor>
         using var tecnico = await Sesion("tecnico");
         using var encargado = await Sesion("encargado");
         var url = await Crear(tecnico);
-        var orden = await tecnico.GetFromJsonAsync<Orden>(url);
+        var orden = await tecnico.GetFromJsonAsync<Lectura>(url);
         var datos = new { medio = "Teléfono", orden!.Version };
         var ruta = url + "/autorizacion";
 

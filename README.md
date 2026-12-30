@@ -2,7 +2,7 @@
 
 **En desarrollo · Fecha prevista de finalización del MVP: 30 de diciembre de 2026.**
 
-El encargado de un taller necesita saber qué vehículo debe entregar, quién está a cargo y si el cliente autorizó el presupuesto. La API y la web comparten un proceso ASP.NET Core 10. Las pruebas de integración están en tests/TallerAlDia.Tests.
+El encargado de un taller necesita saber qué vehículo debe entregar, quién está a cargo y si el cliente autorizó el presupuesto. La API y la web comparten un proceso ASP.NET Core 10. Las pruebas de integración están en TallerAlDia/TallerAlDia.Tests.
 
 ## Plan de desarrollo en tres jornadas
 
@@ -24,12 +24,26 @@ Probaré el arranque con un solo comando desde una copia limpia del repositorio 
 
 Completaré el manual con capturas reales y el README con las decisiones técnicas y las pruebas de cada requisito.
 
+## Clean Architecture
+
+La solución TallerAlDia.slnx agrupa cinco proyectos en la carpeta TallerAlDia.
+
+| Proyecto | Responsabilidad |
+|---|---|
+| TallerAlDia.Dominio | Orden, eventos y reglas de estado y autorización. Solo depende de .NET. |
+| TallerAlDia.Aplicacion | GestionOrdenes coordina los casos de uso, valida el rol y comprueba la versión. Define IRepositorioOrdenes e IAcceso. Depende de Dominio. |
+| TallerAlDia.Infraestructura | Implementa esos contratos con EF Core, SQL Server y verificación de contraseñas. Contiene las migraciones y la carga inicial. |
+| TallerAlDia.Web | Expone la API, administra la sesión y convierte resultados en respuestas HTTP. Program.cs conecta los servicios con sus implementaciones. |
+| TallerAlDia.Tests | Comprueba la independencia del núcleo, las reglas y el comportamiento HTTP con SQL Server. |
+
+Al cambiar un estado, el controlador entrega los datos a GestionOrdenes. La aplicación consulta la orden a través del contrato y compara la versión leída. La orden registra el cambio en su historial. El repositorio guarda ambos cambios juntos y SQL Server verifica la versión de nuevo en la escritura. Si otra sesión ya guardó, la API devuelve 409.
+
 ## Arranque
 
 Con SDK .NET 10, ejecutar desde la raíz:
 
 ```sh
-dotnet run --project src/TallerAlDia
+dotnet run --project TallerAlDia/TallerAlDia.Web
 ```
 
 Comprobar http://localhost:5086/api/salud.
@@ -58,11 +72,11 @@ El alta devuelve 201 y la dirección de consulta. El servidor determina el autor
 
 | Punto del núcleo | Dónde se demuestra en este incremento |
 |---|---|
-| 1. Transacción | src/TallerAlDia/Ordenes.cs y pruebas AltaYConsultaConAutorDeSesion y FalloDelHistorialRevierteLaOrden |
+| 1. Transacción | TallerAlDia/TallerAlDia.Infraestructura/RepositorioOrdenes.cs y pruebas AltaYConsultaConAutorDeSesion y FalloDelHistorialRevierteLaOrden |
 | 4. Validación | Errores.cs, Program.cs y pruebas ErrorUniforme y RechazaAnonimosYDatosIncompletos |
 | 5. Sesión con dos roles | Acceso.cs y SesionConRolYSalida. Queda pendiente la acción exclusiva y el 403 |
 | 6 y 8. Migración y arranque | Migrations, Datos.cs y MigracionYDatosNoSeDuplican |
-| 7. Integración SQL Server | tests/TallerAlDia.Tests/Servidor.cs |
+| 7. Integración SQL Server | TallerAlDia/TallerAlDia.Tests/Servidor.cs |
 
 ## Uso de IA
 

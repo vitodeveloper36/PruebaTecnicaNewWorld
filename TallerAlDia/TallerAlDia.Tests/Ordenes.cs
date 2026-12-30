@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 
+namespace TallerAlDia.Tests;
+
 public class Ordenes : IClassFixture<Servidor>
 {
     readonly Servidor servidor;
