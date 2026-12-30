@@ -1,1 +1,13 @@
-{"profiles":{"TallerAlDia.Web":{"commandName":"Project","applicationUrl":"http://localhost:5086","environmentVariables":{"ASPNETCORE_ENVIRONMENT":"Development"}}}}
+{
+  "profiles": {
+    "TallerAlDia.Web": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "http://localhost:5086/",
+      "applicationUrl": "http://localhost:5086",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}
