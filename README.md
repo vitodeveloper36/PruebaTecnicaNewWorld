@@ -105,4 +105,4 @@ Inicia sesión con `POST /api/sesion` enviando `usuario` y `clave` en JSON. Cons
 
 ## Uso de IA
 
-Usé Codex como guía y ayuda.
+Usé Codex como guía y ayuda. Al probar la primera versión, vi que el técnico y el encargado tenían las mismas acciones. Le pedí a Codex ajustar el flujo al trabajo del taller. El técnico prepara el presupuesto y marca el avance de cada reparación, el encargado registra los datos y la aprobación del cliente, y el cliente consulta el progreso con un código.
