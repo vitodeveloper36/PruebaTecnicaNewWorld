@@ -1,0 +1,61 @@
+@model DetalleOrden
+@{
+    var o = Model.Orden;
+    ViewData["Title"] = $"Orden #{o.Id}";
+    var cultura = CultureInfo.GetCultureInfo("es-CL");
+    var version = Convert.ToBase64String(o.Version);
+    var estados = new[] { Orden.Recibida, Orden.EnReparacion, Orden.Lista, Orden.Entregada };
+}
+<section id="detalle" class="panel ficha">
+    <div class="linea"><h1>Orden #@o.Id</h1><a asp-action="Index" class="enlace">Ver órdenes</a></div>
+    @if (Model.Conflicto)
+    {
+        <p id="aviso" role="alert">Otra persona modificó esta orden. Tu cambio no se guardó. Revisa los datos actuales antes de volver a editar.</p>
+        <a class="enlace" id="recargar" asp-action="Detalle" asp-route-id="@o.Id">Recargar orden</a>
+    }
+    <div id="datos">
+        <dl>
+            <dt>Vehículo</dt><dd>@o.Vehiculo</dd>
+            <dt>Cliente</dt><dd>@o.Cliente</dd>
+            <dt>Trabajo</dt><dd>@o.Trabajo</dd>
+            <dt>Responsable</dt><dd>@o.Responsable</dd>
+            <dt>Fecha prometida</dt><dd>@o.FechaPrometida.ToString("d MMM yyyy", cultura)</dd>
+            <dt>Presupuesto</dt><dd class="@(o.Autorizada ? "aprobado" : "espera")">@(o.Autorizada ? "Autorizado" : "Por autorizar")</dd>
+            <dt>Estado actual</dt><dd>@o.Estado</dd>
+        </dl>
+        @if (!Model.Conflicto)
+        {
+            @Html.ValidationMessage("Version", new { @class = "campo-error" })
+            <form id="estado" asp-action="Estado" asp-route-id="@o.Id" method="post">
+                <input type="hidden" name="version" value="@version">
+                <label>Estado<select name="estado">
+                    @foreach (var estado in estados) { <option selected="@(o.Estado == estado)">@estado</option> }
+                </select></label>
+                <button class="principal">Guardar estado</button>
+            </form>
+            @Html.ValidationMessage("Estado", new { @class = "campo-error" })
+            @if (!o.Autorizada && User.IsInRole(Roles.Encargado))
+            {
+                <form id="autorizar" asp-action="Autorizar" asp-route-id="@o.Id" method="post">
+                    <input type="hidden" name="version" value="@version">
+                    <label>Medio de autorización<select name="medio" required>
+                        <option value="">Seleccionar medio</option>
+                        @foreach (var medio in new[] { Orden.Telefono, Orden.WhatsApp, Orden.Correo, Orden.Presencial })
+                        {
+                            <option>@medio</option>
+                        }
+                    </select></label>
+                    <button>Autorizar presupuesto</button>
+                </form>
+                @Html.ValidationMessage("Medio", new { @class = "campo-error" })
+            }
+        }
+        <h3>Historial</h3>
+        <ol id="historial">
+            @foreach (var evento in o.Historial.Reverse())
+            {
+                <li>@evento.Accion<small>@evento.Autor · @evento.Fecha.ToLocalTime().ToString("g", cultura)</small></li>
+            }
+        </ol>
+    </div>
+</section>

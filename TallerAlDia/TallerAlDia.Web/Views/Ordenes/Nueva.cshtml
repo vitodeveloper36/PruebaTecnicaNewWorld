@@ -1,0 +1,20 @@
+@model NuevaOrden
+@{ ViewData["Title"] = "Nueva orden"; }
+<section class="panel ficha" id="alta">
+    <div class="linea"><h1>Nueva orden</h1><a class="enlace" asp-action="Index">Volver</a></div>
+    <form id="crear" method="post" asp-action="Crear" novalidate>
+        <label>Cliente<input asp-for="Cliente" maxlength="100" required autofocus>
+            <span asp-validation-for="Cliente" class="campo-error"></span></label>
+        <label>Vehículo<input asp-for="Vehiculo" placeholder="Marca, modelo y patente" maxlength="100" required>
+            <span asp-validation-for="Vehiculo" class="campo-error"></span></label>
+        <label>Trabajo solicitado<textarea asp-for="Trabajo" maxlength="500" rows="3" required></textarea>
+            <span asp-validation-for="Trabajo" class="campo-error"></span></label>
+        <div class="par">
+            <label>Responsable<input asp-for="Responsable" maxlength="80" required>
+                <span asp-validation-for="Responsable" class="campo-error"></span></label>
+            <label>Fecha prometida<input asp-for="FechaPrometida" type="date" required>
+                <span asp-validation-for="FechaPrometida" class="campo-error"></span></label>
+        </div>
+        <div class="acciones"><a class="enlace" asp-action="Index">Cancelar</a><button class="principal">Crear orden</button></div>
+    </form>
+</section>

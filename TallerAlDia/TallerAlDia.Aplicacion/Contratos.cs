@@ -30,14 +30,14 @@ public record NuevaOrden(
     [Required(ErrorMessage = "Indica la fecha prometida.")] DateOnly? FechaPrometida);
 
 public record Autorizacion(
-    [Required, AllowedValues(Orden.Telefono, Orden.WhatsApp, Orden.Correo, Orden.Presencial,
+    [Required(ErrorMessage = "Indica el medio de autorización."), AllowedValues(Orden.Telefono, Orden.WhatsApp, Orden.Correo, Orden.Presencial,
         ErrorMessage = "Indica cómo autorizó el cliente.")] string Medio,
-    [Required, Length(8, 8, ErrorMessage = "Recarga la orden para obtener su versión.")] byte[] Version);
+    [Required(ErrorMessage = "Recarga la orden para obtener su versión."), Length(8, 8, ErrorMessage = "Recarga la orden para obtener su versión.")] byte[] Version);
 
 public record CambioEstado(
-    [Required, AllowedValues(Orden.Recibida, Orden.EnReparacion, Orden.Lista, Orden.Entregada,
+    [Required(ErrorMessage = "Selecciona un estado."), AllowedValues(Orden.Recibida, Orden.EnReparacion, Orden.Lista, Orden.Entregada,
         ErrorMessage = "Selecciona un estado válido.")] string Estado,
-    [Required, Length(8, 8, ErrorMessage = "Recarga la orden para obtener su versión.")] byte[] Version);
+    [Required(ErrorMessage = "Recarga la orden para obtener su versión."), Length(8, 8, ErrorMessage = "Recarga la orden para obtener su versión.")] byte[] Version);
 
 public class FiltroOrdenes
 {

@@ -6,11 +6,14 @@ builder.Services.AgregarInfraestructura();
 builder.Services.AddScoped<GestionOrdenes>();
 builder.Services.AddAuthentication("Cookies").AddCookie(options =>
 {
+    options.LoginPath = "/";
+    options.Events.OnRedirectToAccessDenied = contexto =>
+        Errores.Escribir(contexto.HttpContext, StatusCodes.Status403Forbidden);
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Strict;
     options.ExpireTimeSpan = TimeSpan.FromHours(4);
 });
-builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
+builder.Services.AddControllersWithViews().ConfigureApiBehaviorOptions(options =>
 {
     options.SuppressMapClientErrors = true;
     options.InvalidModelStateResponseFactory = context =>
@@ -25,6 +28,7 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
 var app = builder.Build();
 app.UseExceptionHandler(handler => handler.Run(ctx => Errores.Escribir(ctx, 500)));
 app.UseStatusCodePages(c => Errores.Escribir(c.HttpContext, c.HttpContext.Response.StatusCode));
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

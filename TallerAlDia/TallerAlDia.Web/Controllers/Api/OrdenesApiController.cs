@@ -3,10 +3,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TallerAlDia.Aplicacion;
 
-namespace TallerAlDia.Web;
+namespace TallerAlDia.Web.Controllers.Api;
 
 [Authorize, ApiController, Route("api/ordenes")]
-public class OrdenesController(GestionOrdenes gestion) : ControllerBase
+public class OrdenesApiController(GestionOrdenes gestion) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Listar([FromQuery] FiltroOrdenes filtro)
