@@ -31,15 +31,25 @@ internal sealed class RepositorioOrdenes(TallerDb db) : IRepositorioOrdenes
         var ordenes = await ordenadas.ThenBy(o => o.Id)
             .Skip((filtro.Pagina - 1) * filtro.Tamano).Take(filtro.Tamano)
             .Select(o => new ResumenOrden(o.Id, o.Cliente, o.Vehiculo, o.Trabajo, o.Responsable,
-                o.FechaPrometida, o.Estado, o.Autorizada)).ToListAsync();
+                o.FechaPrometida, o.Estado, o.Autorizada, o.Reparaciones.Sum(r => (long)r.Precio),
+                o.Reparaciones.Count, o.Reparaciones.Count(r => r.Estado == Reparacion.Terminada))).ToListAsync();
         return new PaginaOrdenes(total, filtro.Pagina, filtro.Tamano, ordenes);
     }
 
     public Task<Orden?> Consultar(int id) => db.Ordenes.AsNoTracking()
+        .AsSplitQuery().Include(o => o.Reparaciones.OrderBy(r => r.Id))
         .Include(o => o.Historial.OrderBy(e => e.Id))
         .SingleOrDefaultAsync(o => o.Id == id);
 
-    public Task<Orden?> ParaEditar(int id) => db.Ordenes.FindAsync(id).AsTask();
+    public Task<Orden?> ParaEditar(int id) => db.Ordenes
+        .Include(o => o.Reparaciones).SingleOrDefaultAsync(o => o.Id == id);
+
+    public Task<Seguimiento?> Seguir(string codigo) => db.Ordenes.AsNoTracking()
+        .Where(o => o.Autorizada && o.Codigo == codigo)
+        .Select(o => new Seguimiento(o.Estado, o.FechaPrometida,
+            o.Reparaciones.OrderBy(r => r.Id)
+                .Select(r => new Paso(r.Descripcion, r.Precio, r.Estado)).ToList()))
+        .SingleOrDefaultAsync();
 
     public async Task Agregar(Orden orden, string autor)
     {

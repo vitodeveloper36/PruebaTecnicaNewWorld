@@ -15,33 +15,46 @@ public sealed class OrdenesController(GestionOrdenes gestion) : Controller
         return View(new ListaOrdenes(filtro, await gestion.Listar(filtro)));
     }
 
-    [HttpGet("nueva")]
-    public IActionResult Nueva() => View();
+    private Cuenta Actual => new(User.Identity!.Name!, User.FindFirstValue(ClaimTypes.Role)!);
 
-    [HttpPost("nueva")]
+    [Authorize(Roles = Roles.Tecnico), HttpGet("nueva")]
+    public IActionResult Nueva() => View(new NuevaOrden { Reparaciones = [new()] });
+
+    [Authorize(Roles = Roles.Tecnico), HttpPost("nueva")]
     public async Task<IActionResult> Crear(NuevaOrden datos)
     {
-        if (!ModelState.IsValid) return View("Nueva", datos);
-        var orden = await gestion.Crear(datos, User.Identity!.Name!);
+        if (!ModelState.IsValid)
+        {
+            if (datos.Reparaciones.Count == 0) datos.Reparaciones.Add(new());
+            return View("Nueva", datos);
+        }
+        var orden = await gestion.Crear(datos, Actual);
+        if (orden == null) return Forbid();
         return RedirectToAction(nameof(Detalle), new { orden.Id });
     }
 
     [HttpGet("{id:int}")]
     public Task<IActionResult> Detalle(int id) => Mostrar(id);
 
-    [HttpPost("{id:int}/estado")]
-    public async Task<IActionResult> Estado(int id, CambioEstado datos)
+    [Authorize(Roles = Roles.Tecnico), HttpPost("{id:int}/reparaciones/{tarea:int}/avanzar")]
+    public async Task<IActionResult> Avanzar(int id, int tarea, ConVersion datos)
     {
         if (!ModelState.IsValid) return await Mostrar(id);
-        return await Responder(id, await gestion.CambiarEstado(id, datos, User.Identity!.Name!));
+        return await Responder(id, await gestion.Avanzar(id, tarea, datos, Actual));
     }
 
     [Authorize(Roles = Roles.Encargado), HttpPost("{id:int}/autorizacion")]
     public async Task<IActionResult> Autorizar(int id, Autorizacion datos)
     {
         if (!ModelState.IsValid) return await Mostrar(id);
-        var cuenta = new Cuenta(User.Identity!.Name!, User.FindFirstValue(ClaimTypes.Role)!);
-        return await Responder(id, await gestion.Autorizar(id, datos, cuenta));
+        return await Responder(id, await gestion.Autorizar(id, datos, Actual));
+    }
+
+    [Authorize(Roles = Roles.Encargado), HttpPost("{id:int}/entrega")]
+    public async Task<IActionResult> Entregar(int id, ConVersion datos)
+    {
+        if (!ModelState.IsValid) return await Mostrar(id);
+        return await Responder(id, await gestion.Entregar(id, datos, Actual));
     }
 
     private async Task<IActionResult> Mostrar(int id, bool conflicto = false)
@@ -57,6 +70,7 @@ public sealed class OrdenesController(GestionOrdenes gestion) : Controller
         ResultadoCambio.Guardado => RedirectToAction(nameof(Detalle), new { id }),
         ResultadoCambio.Conflicto => await Mostrar(id, true),
         ResultadoCambio.Prohibido => Forbid(),
+        ResultadoCambio.NoPermitido => await Mostrar(id, true),
         ResultadoCambio.NoExiste => NotFound(),
         _ => throw new ArgumentOutOfRangeException(nameof(resultado))
     };

@@ -1,61 +1,99 @@
 @model DetalleOrden
 @{
     var o = Model.Orden;
+    var encargado = User.IsInRole(Roles.Encargado);
     ViewData["Title"] = $"Orden #{o.Id}";
     var cultura = CultureInfo.GetCultureInfo("es-CL");
     var version = Convert.ToBase64String(o.Version);
-    var estados = new[] { Orden.Recibida, Orden.EnReparacion, Orden.Lista, Orden.Entregada };
+    var cantidad = o.Reparaciones.Count;
 }
-<section id="detalle" class="panel ficha">
-    <div class="linea"><h1>Orden #@o.Id</h1><a asp-action="Index" class="enlace">Ver órdenes</a></div>
+<div class="ancho" id="detalle">
+    <div class="linea titulo">
+        <div><small>Orden #@o.Id · @o.Responsable</small><h1>@o.Vehiculo</h1><p>@o.Trabajo</p></div>
+        <a class="enlace" asp-action="Index">Volver al listado</a>
+    </div>
     @if (Model.Conflicto)
     {
-        <p id="aviso" role="alert">Otra persona modificó esta orden. Tu cambio no se guardó. Revisa los datos actuales antes de volver a editar.</p>
+        <p id="aviso" role="alert">La orden cambió o la acción ya no está disponible. Revisa el avance y vuelve a intentarlo.</p>
         <a class="enlace" id="recargar" asp-action="Detalle" asp-route-id="@o.Id">Recargar orden</a>
     }
-    <div id="datos">
-        <dl>
-            <dt>Vehículo</dt><dd>@o.Vehiculo</dd>
-            <dt>Cliente</dt><dd>@o.Cliente</dd>
-            <dt>Trabajo</dt><dd>@o.Trabajo</dd>
-            <dt>Responsable</dt><dd>@o.Responsable</dd>
-            <dt>Fecha prometida</dt><dd>@o.FechaPrometida.ToString("d MMM yyyy", cultura)</dd>
-            <dt>Presupuesto</dt><dd class="@(o.Autorizada ? "aprobado" : "espera")">@(o.Autorizada ? "Autorizado" : "Por autorizar")</dd>
-            <dt>Estado actual</dt><dd>@o.Estado</dd>
-        </dl>
-        @if (!Model.Conflicto)
+    <div asp-validation-summary="All" class="error" role="alert"></div>
+    <div class="columnas">
+        <section class="panel bloque">
+            <div class="linea"><h2>@(o.Autorizada ? "Reparaciones" : "Presupuesto")</h2>
+            <strong>@(cantidad == 0 ? "Sin desglose" : o.Total.ToString("C0", cultura))</strong></div>
+            @if (o.Autorizada && cantidad > 0)
+            {
+                <p>@o.Completadas de @cantidad terminadas · @(o.Completadas * 100 / cantidad) %</p>
+                <progress aria-label="Avance" max="@cantidad" value="@o.Completadas"></progress>
+            }
+            @foreach (var r in o.Reparaciones)
+            {
+                <div class="paso">
+                    <div><strong>@r.Descripcion</strong><small>@r.Precio.ToString("C0", cultura) · @r.Estado</small></div>
+                    @if (!encargado && o.Autorizada && !Model.Conflicto && r.Estado != Reparacion.Terminada)
+                    {
+                        <form asp-action="Avanzar" asp-route-id="@o.Id" asp-route-tarea="@r.Id" method="post">
+                            <input type="hidden" name="version" value="@version">
+                            <button class="principal">@(r.Estado == Reparacion.Pendiente ? "Iniciar" : "Terminar")</button>
+                        </form>
+                    }
+                </div>
+            }
+            @if (cantidad == 0) { <p>Orden anterior al registro de reparaciones.</p> }
+            <h3>Historial del taller</h3>
+            <ol id="historial">
+                @foreach (var e in o.Historial.Reverse())
+                {
+                    <li>@e.Accion<small>@e.Autor · @e.Fecha.ToLocalTime().ToString("g", cultura)</small></li>
+                }
+            </ol>
+        </section>
+        <section class="panel bloque">
+        @if (encargado && !o.Autorizada && cantidad > 0 && !Model.Conflicto)
         {
-            @Html.ValidationMessage("Version", new { @class = "campo-error" })
-            <form id="estado" asp-action="Estado" asp-route-id="@o.Id" method="post">
+            <h2>Registrar aceptación</h2>
+            <p>Confirma el presupuesto con el dueño del vehículo antes de habilitar los trabajos.</p>
+            <form id="autorizar" asp-action="Autorizar" asp-route-id="@o.Id" method="post">
                 <input type="hidden" name="version" value="@version">
-                <label>Estado<select name="estado">
-                    @foreach (var estado in estados) { <option selected="@(o.Estado == estado)">@estado</option> }
+                <label>Nombre del cliente @Html.TextBox("Cliente", null, new { maxlength = 100, required = true })</label>
+                <label>Teléfono @Html.TextBox("Contacto", null, new { type="tel", maxlength = 30, required = true })</label>
+                <label>Fecha prometida @Html.TextBox("FechaPrometida", null, new { type="date", required = true })</label>
+                <label>Medio de autorización<select name="Medio" required>
+                    <option value="">Seleccionar medio</option>
+                    @foreach (var medio in new[] { Orden.Telefono, Orden.WhatsApp, Orden.Correo, Orden.Presencial }) { <option>@medio</option> }
                 </select></label>
-                <button class="principal">Guardar estado</button>
+                <label class="acepta"><input type="checkbox" name="Aceptado" value="true" required> El cliente aceptó todos los trabajos por @o.Total.ToString("C0", cultura).</label>
+                <button class="principal">Autorizar y generar código</button>
             </form>
-            @Html.ValidationMessage("Estado", new { @class = "campo-error" })
-            @if (!o.Autorizada && User.IsInRole(Roles.Encargado))
-            {
-                <form id="autorizar" asp-action="Autorizar" asp-route-id="@o.Id" method="post">
-                    <input type="hidden" name="version" value="@version">
-                    <label>Medio de autorización<select name="medio" required>
-                        <option value="">Seleccionar medio</option>
-                        @foreach (var medio in new[] { Orden.Telefono, Orden.WhatsApp, Orden.Correo, Orden.Presencial })
-                        {
-                            <option>@medio</option>
-                        }
-                    </select></label>
-                    <button>Autorizar presupuesto</button>
-                </form>
-                @Html.ValidationMessage("Medio", new { @class = "campo-error" })
-            }
         }
-        <h3>Historial</h3>
-        <ol id="historial">
-            @foreach (var evento in o.Historial.Reverse())
+        else
+        {
+            <h2>@(o.Estado == Orden.Entregada ? "Vehículo entregado" : !o.Autorizada ? "En espera de autorización" : o.Estado == Orden.Lista ? "Listo para entrega" : "Trabajo autorizado")</h2>
+            @if (o.Autorizada)
             {
-                <li>@evento.Accion<small>@evento.Autor · @evento.Fecha.ToLocalTime().ToString("g", cultura)</small></li>
+                <p>Entrega · @o.FechaPrometida?.ToString("d MMM yyyy", cultura)</p>
+                @if (encargado)
+                {
+                    <p>@o.Cliente · @o.Contacto</p>
+                    @if (o.Codigo != null)
+                    {
+                        <h3>Seguimiento del cliente</h3>
+                        <p>Entrega este código al cliente para que consulte el avance en <a href="/seguimiento">Seguimiento</a>.</p>
+                        <code id="codigo">@o.Codigo</code>
+                        <button id="copiar" type="button">Copiar código</button>
+                    }
+                    @if (o.Estado == Orden.Lista && !Model.Conflicto)
+                    {
+                        <form asp-action="Entregar" asp-route-id="@o.Id" method="post">
+                            <input type="hidden" name="version" value="@version"><button class="principal">Confirmar entrega</button>
+                        </form>
+                    }
+                }
+                else { <p>@(o.Estado is Orden.Lista or Orden.Entregada ? "Todas las reparaciones están terminadas." : "Inicia y termina cada trabajo para actualizar el avance del cliente.")</p> }
             }
-        </ol>
+            else if (cantidad > 0) { <p>Recepción debe registrar la aceptación del cliente para habilitar las reparaciones.</p> }
+        }
+        </section>
     </div>
-</section>
+</div>

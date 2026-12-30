@@ -10,7 +10,13 @@ public interface IAcceso
 }
 
 public record ResumenOrden(int Id, string Cliente, string Vehiculo, string Trabajo, string Responsable,
-    DateOnly FechaPrometida, string Estado, bool Autorizada);
+    DateOnly? FechaPrometida, string Estado, bool Autorizada, long Total, int Cantidad, int Completadas);
+public record Paso(string Descripcion, int Precio, string Estado);
+public record Seguimiento(string Estado, DateOnly? FechaPrometida, IReadOnlyList<Paso> Pasos)
+{
+    public int Completadas => Pasos.Count(p => p.Estado == Reparacion.Terminada);
+    public long Total => Pasos.Sum(p => (long)p.Precio);
+}
 public record PaginaOrdenes(int Total, int Pagina, int Tamano, IReadOnlyList<ResumenOrden> Ordenes);
 
 public interface IRepositorioOrdenes
@@ -18,26 +24,55 @@ public interface IRepositorioOrdenes
     Task<PaginaOrdenes> Listar(FiltroOrdenes filtro);
     Task<Orden?> Consultar(int id);
     Task<Orden?> ParaEditar(int id);
+    Task<Seguimiento?> Seguir(string codigo);
     Task Agregar(Orden orden, string autor);
     Task<bool> Guardar(Orden orden);
 }
 
-public record NuevaOrden(
-    [Required(ErrorMessage = "Indica el cliente."), MaxLength(100)] string Cliente,
-    [Required(ErrorMessage = "Indica el vehículo."), MaxLength(100)] string Vehiculo,
-    [Required(ErrorMessage = "Describe el trabajo."), MaxLength(500)] string Trabajo,
-    [Required(ErrorMessage = "Indica el responsable."), MaxLength(80)] string Responsable,
-    [Required(ErrorMessage = "Indica la fecha prometida.")] DateOnly? FechaPrometida);
+public class ItemPresupuesto
+{
+    [Required(ErrorMessage = "Describe la reparación."), MaxLength(120)]
+    public string Descripcion { get; set; } = "";
+    [Required(ErrorMessage = "Indica el valor."), Range(1, 999999999, ErrorMessage = "Ingresa un precio positivo en pesos.")]
+    public int? Precio { get; set; }
+}
 
-public record Autorizacion(
-    [Required(ErrorMessage = "Indica el medio de autorización."), AllowedValues(Orden.Telefono, Orden.WhatsApp, Orden.Correo, Orden.Presencial,
-        ErrorMessage = "Indica cómo autorizó el cliente.")] string Medio,
-    [Required(ErrorMessage = "Recarga la orden para obtener su versión."), Length(8, 8, ErrorMessage = "Recarga la orden para obtener su versión.")] byte[] Version);
+public class NuevaOrden : IValidatableObject
+{
+    [Required(ErrorMessage = "Indica el vehículo y la patente."), MaxLength(100)]
+    public string Vehiculo { get; set; } = "";
+    [Required(ErrorMessage = "Describe el problema informado."), MaxLength(500)]
+    public string Trabajo { get; set; } = "";
+    [Required, MinLength(1, ErrorMessage = "Agrega una reparación."), MaxLength(30)]
+    public List<ItemPresupuesto> Reparaciones { get; set; } = [];
 
-public record CambioEstado(
-    [Required(ErrorMessage = "Selecciona un estado."), AllowedValues(Orden.Recibida, Orden.EnReparacion, Orden.Lista, Orden.Entregada,
-        ErrorMessage = "Selecciona un estado válido.")] string Estado,
-    [Required(ErrorMessage = "Recarga la orden para obtener su versión."), Length(8, 8, ErrorMessage = "Recarga la orden para obtener su versión.")] byte[] Version);
+    public IEnumerable<ValidationResult> Validate(ValidationContext contexto)
+    {
+        if (Reparaciones.Any(r => r == null))
+            yield return new ValidationResult("Revisa cada reparación.", [nameof(Reparaciones)]);
+    }
+}
+
+public class ConVersion
+{
+    [Required(ErrorMessage = "Recarga la orden."), Length(8, 8, ErrorMessage = "Recarga la orden.")]
+    public byte[] Version { get; set; } = [];
+}
+
+public class Autorizacion : ConVersion
+{
+    [Required(ErrorMessage = "Indica el nombre del cliente."), MaxLength(100)]
+    public string Cliente { get; set; } = "";
+    [Required(ErrorMessage = "Indica el teléfono."), MaxLength(30), Phone(ErrorMessage = "Revisa el teléfono.")]
+    public string Contacto { get; set; } = "";
+    [Required(ErrorMessage = "Indica la fecha prometida.")]
+    public DateOnly? FechaPrometida { get; set; }
+    [Required(ErrorMessage = "Selecciona el medio de autorización."),
+        AllowedValues(Orden.Telefono, Orden.WhatsApp, Orden.Correo, Orden.Presencial, ErrorMessage = "Medio inválido.")]
+    public string Medio { get; set; } = "";
+    [AllowedValues(true, ErrorMessage = "Confirma la aceptación del presupuesto completo.")]
+    public bool Aceptado { get; set; }
+}
 
 public class FiltroOrdenes
 {

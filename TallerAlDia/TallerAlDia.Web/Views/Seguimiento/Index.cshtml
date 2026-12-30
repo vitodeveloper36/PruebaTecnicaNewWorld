@@ -1,0 +1,34 @@
+@model Seguimiento
+@{
+    ViewData["Title"] = "Seguimiento";
+    var cultura = CultureInfo.GetCultureInfo("es-CL");
+}
+<section class="panel ficha bloque" id="seguimiento">
+    <a class="enlace" href="/">Taller al día</a>
+    <h1>Mi reparación</h1>
+    @if (Model == null)
+    {
+        <p>Ingresa el código que recibiste al aceptar el presupuesto.</p>
+        <form asp-action="Consultar" method="post">
+            <label>Código de seguimiento<input name="codigo" required maxlength="30" autocomplete="off" placeholder="Código del taller"></label>
+            <div asp-validation-summary="All" role="alert" class="error"></div>
+            <button class="principal">Consultar avance</button>
+        </form>
+    }
+    else
+    {
+        <h2>@(Model.Estado switch { Orden.Recibida => "Presupuesto aprobado", Orden.Lista => "Listo para retirar", Orden.Entregada => "Vehículo entregado", _ => "En reparación" })</h2>
+        <p>Fecha prometida · @Model.FechaPrometida?.ToString("d MMM yyyy", cultura)</p>
+        <div class="linea"><strong>@Model.Completadas de @Model.Pasos.Count terminadas</strong><strong>@(100 * Model.Completadas / Model.Pasos.Count) %</strong></div>
+        <progress aria-label="Avance" max="@Model.Pasos.Count" value="@Model.Completadas"></progress>
+        @foreach (var paso in Model.Pasos)
+        {
+            <div class="paso"><div><strong>@paso.Descripcion</strong><small>@paso.Precio.ToString("C0", cultura)</small></div>
+            <span class="etiqueta @(paso.Estado == Reparacion.Terminada ? "Lista" : "En")">@paso.Estado</span></div>
+        }
+        <div class="linea suma">Total aprobado <strong>@Model.Total.ToString("C0", cultura)</strong></div>
+        <form asp-action="Consultar" method="post"><input type="hidden" name="codigo" value="@ViewData["Codigo"]">
+            <button class="principal">Actualizar avance</button></form>
+        <a href="/seguimiento" class="enlace">Consultar otro código</a>
+    }
+</section>

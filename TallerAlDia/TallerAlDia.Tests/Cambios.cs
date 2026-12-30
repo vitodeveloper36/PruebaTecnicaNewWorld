@@ -20,7 +20,8 @@ public class Cambios(Servidor servidor) : IClassFixture<Servidor>
     {
         var alta = await cliente.PostAsJsonAsync("/api/ordenes", new {
             cliente = "Lucía", vehiculo = "Kia Rio", trabajo = "Frenos",
-            responsable = "Daniel", fechaPrometida = "2027-01-04"
+            reparaciones = new[] { new { descripcion = "Discos", precio = 35000 },
+                new { descripcion = "Pastillas", precio = 18000 } }
         });
         alta.EnsureSuccessStatusCode();
         return alta.Headers.Location!.ToString();
@@ -36,6 +37,11 @@ public class Cambios(Servidor servidor) : IClassFixture<Servidor>
         return error;
     }
 
+    static object Aceptacion(byte[] version) => new {
+        cliente = "Ana", contacto = "987654321", fechaPrometida = "2027-01-04",
+        aceptado = true, medio = "Teléfono", version
+    };
+
     [Fact]
     public async Task SegundaEdicionDevuelve409YConservaElPrimerCambio()
     {
@@ -45,19 +51,17 @@ public class Cambios(Servidor servidor) : IClassFixture<Servidor>
         var lectura1 = await tecnico.GetFromJsonAsync<Lectura>(url);
         var lectura2 = await encargado.GetFromJsonAsync<Lectura>(url);
         Assert.Equal(lectura1!.Version, lectura2!.Version);
-
-        var cambio = await tecnico.PutAsJsonAsync(url + "/estado", new { estado = "En reparación", lectura1.Version });
-        Assert.Equal(HttpStatusCode.NoContent, cambio.StatusCode);
-        var intento = await encargado.PutAsJsonAsync(url + "/estado", new { estado = "Lista", lectura2.Version });
-        await VerificarError(intento, HttpStatusCode.Conflict);
-
+        var ruta = url + "/autorizacion";
+        (await encargado.PutAsJsonAsync(ruta, Aceptacion(lectura2.Version))).EnsureSuccessStatusCode();
         var actual = await encargado.GetFromJsonAsync<JsonElement>(url);
-        Assert.Equal("En reparación", actual.GetProperty("estado").GetString());
+        var id = actual.GetProperty("reparaciones")[0].GetProperty("id").GetInt32();
+        var intento = await tecnico.PostAsJsonAsync($"{url}/reparaciones/{id}/avanzar", lectura1);
+        await VerificarError(intento, HttpStatusCode.Conflict);
+        actual = await encargado.GetFromJsonAsync<JsonElement>(url);
+        Assert.True(actual.GetProperty("autorizada").GetBoolean());
         Assert.NotEqual(lectura1.Version, actual.GetProperty("version").GetBytesFromBase64());
-        var eventos = actual.GetProperty("historial");
-        Assert.Equal(2, eventos.GetArrayLength());
-        Assert.Equal("tecnico", eventos[1].GetProperty("autor").GetString());
-        Assert.Equal("Estado cambiado a En reparación", eventos[1].GetProperty("accion").GetString());
+        Assert.Equal(2, actual.GetProperty("historial").GetArrayLength());
+        Assert.Equal("Pendiente", actual.GetProperty("reparaciones")[0].GetProperty("estado").GetString());
     }
 
     [Fact]
@@ -67,23 +71,22 @@ public class Cambios(Servidor servidor) : IClassFixture<Servidor>
         using var encargado = await Sesion("encargado");
         var url = await Crear(tecnico);
         var orden = await tecnico.GetFromJsonAsync<Lectura>(url);
-        var datos = new { medio = "Teléfono", orden!.Version };
+        var datos = Aceptacion(orden!.Version);
         var ruta = url + "/autorizacion";
-
         await VerificarError(await tecnico.PutAsJsonAsync(ruta, datos), HttpStatusCode.Forbidden);
         var intacta = await tecnico.GetFromJsonAsync<JsonElement>(url);
         Assert.False(intacta.GetProperty("autorizada").GetBoolean());
         Assert.Equal(orden.Version, intacta.GetProperty("version").GetBytesFromBase64());
         Assert.Equal(1, intacta.GetProperty("historial").GetArrayLength());
-
         var invalida = await encargado.PutAsJsonAsync(ruta, new { medio = "Otro", orden.Version });
         var error = await VerificarError(invalida, HttpStatusCode.BadRequest);
         Assert.True(error.GetProperty("errors").TryGetProperty("Medio", out _));
+        Assert.True(error.GetProperty("errors").TryGetProperty("Aceptado", out _));
         var inicio = DateTimeOffset.UtcNow;
         Assert.Equal(HttpStatusCode.NoContent, (await encargado.PutAsJsonAsync(ruta, datos)).StatusCode);
-        await VerificarError(await encargado.PutAsJsonAsync(ruta, datos), HttpStatusCode.Conflict);
         var actual = await tecnico.GetFromJsonAsync<JsonElement>(url);
         Assert.True(actual.GetProperty("autorizada").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, actual.GetProperty("codigo").ValueKind);
         var eventos = actual.GetProperty("historial");
         Assert.Equal(2, eventos.GetArrayLength());
         Assert.Equal("encargado", eventos[1].GetProperty("autor").GetString());
@@ -92,12 +95,47 @@ public class Cambios(Servidor servidor) : IClassFixture<Servidor>
     }
 
     [Fact]
-    public async Task RechazaEstadoYVersionInvalidos()
+    public async Task ProgresoPorReparacionYEntregaSoloAlCompletarTodas()
     {
         using var tecnico = await Sesion("tecnico");
+        using var encargado = await Sesion("encargado");
         var url = await Crear(tecnico);
-        var respuesta = await tecnico.PutAsJsonAsync(url + "/estado", new { estado = "Otra", version = "AQ==" });
-        var error = await VerificarError(respuesta, HttpStatusCode.BadRequest);
-        Assert.Equal(2, error.GetProperty("errors").EnumerateObject().Count());
+        async Task<Lectura> Leer() => (await tecnico.GetFromJsonAsync<Lectura>(url))!;
+        var inicial = await tecnico.GetFromJsonAsync<JsonElement>(url);
+        var rutas = inicial.GetProperty("reparaciones").EnumerateArray()
+            .Select(r => url + "/reparaciones/" + r.GetProperty("id") + "/avanzar").ToArray();
+        await VerificarError(await tecnico.PostAsJsonAsync(rutas[0], await Leer()), HttpStatusCode.BadRequest);
+        await VerificarError(await encargado.PostAsJsonAsync(rutas[0], await Leer()), HttpStatusCode.Forbidden);
+        await VerificarError(await tecnico.PutAsJsonAsync(url + "/entrega", await Leer()), HttpStatusCode.Forbidden);
+        (await encargado.PutAsJsonAsync(url + "/autorizacion", Aceptacion((await Leer()).Version))).EnsureSuccessStatusCode();
+        await VerificarError(await encargado.PutAsJsonAsync(url + "/entrega", await Leer()), HttpStatusCode.BadRequest);
+
+        for (int i = 0; i < rutas.Length; i++)
+        {
+            var antes = await Leer();
+            (await tecnico.PostAsJsonAsync(rutas[i], antes)).EnsureSuccessStatusCode();
+            await VerificarError(await tecnico.PostAsJsonAsync(rutas[i], antes), HttpStatusCode.Conflict);
+            (await tecnico.PostAsJsonAsync(rutas[i], await Leer())).EnsureSuccessStatusCode();
+            var orden = await encargado.GetFromJsonAsync<JsonElement>(url);
+            Assert.Equal(i+1, orden.GetProperty("completadas").GetInt32());
+            Assert.Equal(i == 0 ? "En reparación" : "Lista", orden.GetProperty("estado").GetString());
+            Assert.Equal(53000, orden.GetProperty("total").GetInt64());
+            Assert.Equal(20, orden.GetProperty("codigo").GetString()!.Length);
+        }
+        (await encargado.PutAsJsonAsync(url + "/entrega", await Leer())).EnsureSuccessStatusCode();
+        var final = await tecnico.GetFromJsonAsync<JsonElement>(url);
+        Assert.Equal("Entregada", final.GetProperty("estado").GetString());
+    }
+
+    [Fact]
+    public async Task RechazaPresupuestoInvalidoYAltaDelEncargado()
+    {
+        using var tecnico = await Sesion("tecnico");
+        using var encargado = await Sesion("encargado");
+        var datos = new { vehiculo = "Kia", trabajo = "Motor",
+            reparaciones = new[] { new { descripcion = "Bujías", precio = -1 } } };
+        await VerificarError(await encargado.PostAsJsonAsync("/api/ordenes", datos), HttpStatusCode.Forbidden);
+        var error = await VerificarError(await tecnico.PostAsJsonAsync("/api/ordenes", datos), HttpStatusCode.BadRequest);
+        Assert.True(error.GetProperty("errors").TryGetProperty("Reparaciones[0].Precio", out _));
     }
 }

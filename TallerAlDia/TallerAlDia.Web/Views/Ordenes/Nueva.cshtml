@@ -1,20 +1,50 @@
 @model NuevaOrden
-@{ ViewData["Title"] = "Nueva orden"; }
-<section class="panel ficha" id="alta">
-    <div class="linea"><h1>Nueva orden</h1><a class="enlace" asp-action="Index">Volver</a></div>
-    <form id="crear" method="post" asp-action="Crear" novalidate>
-        <label>Cliente<input asp-for="Cliente" maxlength="100" required autofocus>
-            <span asp-validation-for="Cliente" class="campo-error"></span></label>
-        <label>Vehículo<input asp-for="Vehiculo" placeholder="Marca, modelo y patente" maxlength="100" required>
-            <span asp-validation-for="Vehiculo" class="campo-error"></span></label>
-        <label>Trabajo solicitado<textarea asp-for="Trabajo" maxlength="500" rows="3" required></textarea>
-            <span asp-validation-for="Trabajo" class="campo-error"></span></label>
-        <div class="par">
-            <label>Responsable<input asp-for="Responsable" maxlength="80" required>
-                <span asp-validation-for="Responsable" class="campo-error"></span></label>
-            <label>Fecha prometida<input asp-for="FechaPrometida" type="date" required>
-                <span asp-validation-for="FechaPrometida" class="campo-error"></span></label>
-        </div>
-        <div class="acciones"><a class="enlace" asp-action="Index">Cancelar</a><button class="principal">Crear orden</button></div>
-    </form>
-</section>
+@{ ViewData["Title"] = "Nuevo diagnóstico"; }
+<div class="ancho">
+    <div class="linea titulo"><h1>Nuevo diagnóstico</h1><a class="enlace" asp-action="Index">Volver al taller</a></div>
+    <div class="columnas">
+        <form class="panel bloque" id="crear" method="post" asp-action="Crear" novalidate>
+            <h2>Vehículo</h2>
+            <label>Marca, modelo y patente<input asp-for="Vehiculo" maxlength="100" placeholder="Ej. Kia Rio · ABCD12" required>
+                <span asp-validation-for="Vehiculo" class="campo-error"></span></label>
+            <label>Problemas informados<textarea asp-for="Trabajo" maxlength="500" rows="2" placeholder="Ej. Ruido al frenar y pérdida de potencia" required></textarea>
+                <span asp-validation-for="Trabajo" class="campo-error"></span></label>
+            <div class="linea"><h2>Presupuesto</h2><a href="#catalogo" class="enlace">Ver catálogo</a></div>
+            <span asp-validation-for="Reparaciones" class="campo-error"></span>
+            <div id="partidas">
+            @for (var i=0; i<Model.Reparaciones.Count; i++)
+            {
+                <div class="partida">
+                    <label>Reparación<input asp-for="Reparaciones[i].Descripcion" maxlength="120" placeholder="Selecciona o escribe" required>
+                        <span asp-validation-for="Reparaciones[i].Descripcion" class="campo-error"></span></label>
+                    <label>Precio en CLP<input asp-for="Reparaciones[i].Precio" type="number" inputmode="numeric" min="1" max="999999999" placeholder="0" required>
+                        <span asp-validation-for="Reparaciones[i].Precio" class="campo-error"></span></label>
+                    <button type="button" class="quitar" aria-label="Quitar reparación">×</button>
+                </div>
+            }
+            </div>
+            <button class="enlace" id="agregar" type="button">+ Agregar otra reparación</button>
+            <div class="linea suma">Total <strong id="suma" aria-live="polite">$0</strong></div>
+            <button class="principal">Enviar a recepción</button>
+        </form>
+        <section class="panel bloque" id="catalogo">
+            <h2>Reparaciones frecuentes</h2>
+            <p>Elige los trabajos para agregarlos al presupuesto.</p>
+            <label>Buscar en el catálogo<input id="buscarTrabajo" type="search" placeholder="Frenos, motor, bujías…"></label>
+            <div id="grupos">
+            @foreach (var grupo in Catalogo.Trabajos)
+            {
+                <details open="@(grupo.Key == "Frenos")">
+                    <summary>@grupo.Key <small>@grupo.Value.Length</small></summary>
+                    @foreach (var trabajo in grupo.Value)
+                    {
+                        <button class="opcion" type="button">@trabajo</button>
+                    }
+                </details>
+            }
+            </div>
+            <p id="sinResultados" hidden>Sin coincidencias. Puedes escribir la reparación en el presupuesto.</p>
+            <div id="seleccion" role="status"></div>
+        </section>
+    </div>
+</div>

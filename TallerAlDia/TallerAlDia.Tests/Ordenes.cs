@@ -17,7 +17,7 @@ public class Ordenes : IClassFixture<Servidor>
 
     static readonly object Datos = new {
         cliente = "Elena Paz", vehiculo = "Suzuki Swift", trabajo = "Cambio de aceite",
-        responsable = "Daniel", fechaPrometida = "2027-01-04", autorizada = true
+        reparaciones = new[] { new { descripcion = "Filtro", precio = 20000 } }, autorizada = true
     };
 
     async Task Entrar()
@@ -34,7 +34,8 @@ public class Ordenes : IClassFixture<Servidor>
         var alta = await cliente.PostAsJsonAsync("/api/ordenes", Datos);
         Assert.Equal(HttpStatusCode.Created, alta.StatusCode);
         var orden = await cliente.GetFromJsonAsync<JsonElement>(alta.Headers.Location);
-        Assert.Equal("Elena Paz", orden.GetProperty("cliente").GetString());
+        Assert.Equal("", orden.GetProperty("cliente").GetString());
+        Assert.Equal(20000, orden.GetProperty("total").GetInt32());
         Assert.False(orden.GetProperty("autorizada").GetBoolean());
         var evento = Assert.Single(orden.GetProperty("historial").EnumerateArray());
         Assert.Equal("tecnico", evento.GetProperty("autor").GetString());
@@ -46,6 +47,7 @@ public class Ordenes : IClassFixture<Servidor>
         await Entrar();
         await using var antes = servidor.Datos();
         var ordenes = await antes.Ordenes.CountAsync();
+        var trabajos = await antes.Set<Reparacion>().CountAsync();
         var eventos = await antes.Historial.CountAsync();
 
         // Solo en la base temporal. SQL Server rechazará la segunda escritura.
@@ -59,6 +61,7 @@ public class Ordenes : IClassFixture<Servidor>
             Assert.Equal(500, error.GetProperty("status").GetInt32());
             await using var despues = servidor.Datos();
             Assert.Equal(ordenes, await despues.Ordenes.CountAsync());
+            Assert.Equal(trabajos, await despues.Set<Reparacion>().CountAsync());
             Assert.Equal(eventos, await despues.Historial.CountAsync());
         }
         finally
@@ -76,6 +79,6 @@ public class Ordenes : IClassFixture<Servidor>
         var alta = await cliente.PostAsJsonAsync("/api/ordenes", new { cliente = " " });
         Assert.Equal(HttpStatusCode.BadRequest, alta.StatusCode);
         var error = await alta.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(5, error.GetProperty("errors").EnumerateObject().Count());
+        Assert.Equal(3, error.GetProperty("errors").EnumerateObject().Count());
     }
 }

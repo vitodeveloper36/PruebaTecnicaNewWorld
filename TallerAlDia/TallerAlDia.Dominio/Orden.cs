@@ -14,40 +14,96 @@ public class Orden
         Correo = "Correo", Presencial = "Presencial";
 
     public int Id { get; private set; }
-    public required string Cliente { get; init; }
+    public string Cliente { get; private set; } = "";
+    public string? Contacto { get; private set; }
+    public string? Codigo { get; private set; }
     public required string Vehiculo { get; init; }
     public required string Trabajo { get; init; }
     public required string Responsable { get; init; }
-    public required DateOnly FechaPrometida { get; init; }
+    public DateOnly? FechaPrometida { get; private set; }
     public string Estado { get; private set; } = Recibida;
     public byte[] Version { get; private set; } = [];
     public bool Autorizada { get; private set; }
+    public int Movimientos { get; private set; }
     private readonly List<Evento> historial = [];
+    private readonly List<Reparacion> reparaciones = [];
     public IReadOnlyCollection<Evento> Historial => historial.AsReadOnly();
+    public IReadOnlyCollection<Reparacion> Reparaciones => reparaciones.AsReadOnly();
+    public long Total => reparaciones.Sum(r => (long)r.Precio);
+    public int Completadas => reparaciones.Count(r => r.Estado == Reparacion.Terminada);
+
+    public void Presupuestar(string descripcion, int precio)
+    {
+        if (Id != 0 || Autorizada || string.IsNullOrWhiteSpace(descripcion) || precio <= 0)
+            throw new ArgumentException("Revisa la reparación y su valor.");
+        reparaciones.Add(new Reparacion(descripcion.Trim(), precio));
+    }
 
     public void RegistrarAlta(string autor)
     {
-        if (historial.Count != 0) throw new InvalidOperationException("Ya existe historial.");
-        historial.Add(new Evento { Autor = autor });
+        if (historial.Count != 0 || reparaciones.Count == 0) throw new InvalidOperationException();
+        Registrar(autor, "Diagnóstico y presupuesto registrados");
     }
 
-    public bool CambiarEstado(string estado, string autor)
+    public bool Autorizar(string cliente, string contacto, DateOnly fecha, string medio, string codigo, string autor)
     {
-        if (estado is not (Recibida or EnReparacion or Lista or Entregada))
-            throw new ArgumentException("Estado desconocido.", nameof(estado));
-        if (Estado == estado) return false;
-        Estado = estado;
-        historial.Add(new Evento { Autor = autor, Accion = $"Estado cambiado a {estado}" });
+        if (Autorizada || Estado != Recibida || reparaciones.Count == 0 ||
+            medio is not (Telefono or WhatsApp or Correo or Presencial)) return false;
+
+        Cliente = cliente.Trim();
+        Contacto = contacto.Trim();
+        FechaPrometida = fecha;
+        Codigo = codigo;
+        Autorizada = true;
+        Registrar(autor, $"Presupuesto autorizado por {medio}");
         return true;
     }
 
-    public bool Autorizar(string medio, string autor)
+    public bool Avanzar(int reparacionId, string autor)
     {
-        if (medio is not (Telefono or WhatsApp or Correo or Presencial))
-            throw new ArgumentException("Medio desconocido.", nameof(medio));
-        if (Autorizada) return false;
-        Autorizada = true;
-        historial.Add(new Evento { Autor = autor, Accion = $"Presupuesto autorizado por {medio}" });
+        if (!Autorizada || Estado is Lista or Entregada) return false;
+        var tarea = reparaciones.SingleOrDefault(r => r.Id == reparacionId);
+        if (tarea == null || !tarea.Avanzar()) return false;
+        Estado = Completadas == reparaciones.Count ? Lista : EnReparacion;
+        Registrar(autor, $"{tarea.Descripcion} · {tarea.Estado}");
+        return true;
+    }
+
+    public bool Entregar(string autor)
+    {
+        if (Estado != Lista || !Autorizada || Completadas != reparaciones.Count) return false;
+        Estado = Entregada;
+        Registrar(autor, "Vehículo entregado");
+        return true;
+    }
+
+    private void Registrar(string autor, string accion)
+    {
+        // También cambia la versión de la orden cuando solo avanza una reparación.
+        Movimientos++;
+        historial.Add(new Evento { Autor = autor, Accion = accion });
+    }
+}
+
+public class Reparacion
+{
+    public const string Pendiente = "Pendiente", EnCurso = "En curso", Terminada = "Terminada";
+    public int Id { get; private set; }
+    public int OrdenId { get; private set; }
+    public string Descripcion { get; private set; }
+    public int Precio { get; private set; }
+    public string Estado { get; private set; } = Pendiente;
+
+    internal Reparacion(string descripcion, int precio)
+    {
+        Descripcion = descripcion;
+        Precio = precio;
+    }
+
+    internal bool Avanzar()
+    {
+        if (Estado == Terminada) return false;
+        Estado = Estado == Pendiente ? EnCurso : Terminada;
         return true;
     }
 }
@@ -57,6 +113,6 @@ public class Evento
     public int Id { get; private set; }
     public int OrdenId { get; init; }
     public required string Autor { get; init; }
-    public string Accion { get; init; } = "Orden creada";
+    public required string Accion { get; init; }
     public DateTimeOffset Fecha { get; init; } = DateTimeOffset.UtcNow;
 }

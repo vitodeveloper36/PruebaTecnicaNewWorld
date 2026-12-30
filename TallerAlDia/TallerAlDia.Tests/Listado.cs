@@ -19,11 +19,17 @@ public class Listado(Servidor servidor, ITestOutputHelper salida) : IClassFixtur
     static Orden Nueva(string responsable, int dia, string estado = "Recibida", bool autorizada = false)
     {
         var orden = new Orden {
-            Cliente = "Ana Toro", Vehiculo = "Suzuki Swift", Trabajo = "Frenos",
-            Responsable = responsable, FechaPrometida = new DateOnly(2027, 1, dia)
+            Vehiculo = "Suzuki Swift", Trabajo = "Frenos", Responsable = responsable
         };
-        orden.CambiarEstado(estado, "tecnico");
-        if (autorizada) orden.Autorizar("Correo", "encargado");
+        orden.Presupuestar("Pastillas", 39000);
+        if (autorizada || estado != "Recibida")
+            orden.Autorizar("Ana Toro", "987654321", new DateOnly(2027, 1, dia), "Correo", "A" + Guid.NewGuid().ToString("N")[..19], "encargado");
+        if (estado is "Lista" or "Entregada")
+        {
+            orden.Avanzar(0, "tecnico");
+            orden.Avanzar(0, "tecnico");
+            if (estado == "Entregada") orden.Entregar("encargado");
+        }
         return orden;
     }
 
@@ -52,17 +58,17 @@ public class Listado(Servidor servidor, ITestOutputHelper salida) : IClassFixtur
     {
         using var cliente = await Entrar();
         await using var db = servidor.Datos();
-        var tarde = Nueva("Inés", 5);
-        var a = Nueva("Inés", 1);
-        var b = Nueva("Inés", 1);
+        var tarde = Nueva("Inés", 5, autorizada: true);
+        var a = Nueva("Inés", 1, autorizada: true);
+        var b = Nueva("Inés", 1, autorizada: true);
         db.Ordenes.AddRange(tarde, a, b, Nueva("Inés", 2, "Lista"),
-            Nueva("Inés", 3, autorizada: true), Nueva("Inés", 1, "Entregada"), Nueva("José", 2));
+            Nueva("Inés", 3), Nueva("Inés", 1, "Entregada"), Nueva("José", 2));
         await db.SaveChangesAsync();
 
         const string url = "/api/ordenes?responsable=Inés&buscar=Swift";
         var pendientes = await cliente.GetFromJsonAsync<JsonElement>(url);
         Assert.Equal(5, pendientes.GetProperty("total").GetInt32());
-        const string filtro = url + "&estado=Recibida&autorizada=false&tamano=2";
+        const string filtro = url + "&estado=Recibida&autorizada=true&tamano=2";
         var primera = await cliente.GetFromJsonAsync<JsonElement>(filtro);
         Assert.Equal(3, primera.GetProperty("total").GetInt32());
         var filas = primera.GetProperty("ordenes").EnumerateArray().Select(o => o.GetProperty("id").GetInt32());

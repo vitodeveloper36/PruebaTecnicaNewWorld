@@ -20,18 +20,19 @@ public class Arquitectura
     }
 
     [Fact]
-    public void LaOrdenEvitaEventosDuplicadosYRechazaEstadosDesconocidos()
+    public void NoHayEntregaSinPresupuestoAceptadoNiReparacionesTerminadas()
     {
-        var orden = new Orden {
-            Cliente = "Laura", Vehiculo = "Kia", Trabajo = "Frenos", Responsable = "Daniel",
-            FechaPrometida = new DateOnly(2027, 1, 5)
-        };
-        Assert.True(orden.CambiarEstado(Orden.Lista, "tecnico"));
-        Assert.False(orden.CambiarEstado(Orden.Lista, "tecnico"));
-        Assert.True(orden.Autorizar(Orden.Telefono, "encargado"));
-        Assert.False(orden.Autorizar(Orden.Correo, "encargado"));
-        Assert.Throws<ArgumentException>(() => orden.CambiarEstado("Otro", "tecnico"));
-        Assert.Equal(Orden.Lista, orden.Estado);
-        Assert.Equal(2, orden.Historial.Count);
+        var orden = new Orden { Vehiculo = "Kia", Trabajo = "Frenos", Responsable = "Daniel" };
+        orden.Presupuestar("Discos", 65000);
+        Assert.False(orden.Avanzar(0, "tecnico"));
+        Assert.False(orden.Entregar("encargado"));
+        Assert.True(orden.Autorizar("Ana", "987654321", new DateOnly(2027,1,5), Orden.Telefono, "ABC", "encargado"));
+        Assert.Throws<ArgumentException>(() => orden.Presupuestar("Extra", 1000));
+        Assert.False(orden.Entregar("encargado"));
+        Assert.True(orden.Avanzar(0, "tecnico"));
+        Assert.True(orden.Avanzar(0, "tecnico"));
+        Assert.False(orden.Avanzar(0, "tecnico"));
+        Assert.True(orden.Entregar("encargado"));
+        Assert.False(orden.Entregar("encargado"));
     }
 }

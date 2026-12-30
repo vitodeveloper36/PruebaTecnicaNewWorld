@@ -1,22 +1,42 @@
 @model ListaOrdenes
 @{
-    ViewData["Title"] = "Órdenes de trabajo";
+    var tecnico = User.IsInRole(Roles.Tecnico);
+    ViewData["Title"] = tecnico ? "Taller mecánico" : "Recepción y entregas";
     var cultura = CultureInfo.GetCultureInfo("es-CL");
     var lista = Model.Resultado;
     var filtro = Model.Filtro;
     var estados = new[] { "Pendientes", "Todas", Orden.Recibida, Orden.EnReparacion, Orden.Lista, Orden.Entregada };
 }
-<div class="ancho">
+<div class="ancho @(tecnico ? "taller" : "recepcion")">
     <div class="linea titulo">
         <div><div class="hoy"><svg aria-hidden="true"><use href="#calendario"/></svg><span>@DateTime.Today.ToString("D", cultura)</span></div>
-        <h1>Órdenes de trabajo</h1></div>
-        <a class="boton principal" id="nueva" asp-action="Nueva"><svg aria-hidden="true"><use href="#mas"/></svg>Nueva orden</a>
+        <h1>@ViewData["Title"]</h1>
+        <p>@(tecnico ? "Prepara presupuestos y actualiza cada reparación autorizada." : "Registra la aceptación de los clientes y entrega los vehículos listos.")</p></div>
+        @if (tecnico) {
+        <a class="boton principal" id="nueva" asp-action="Nueva"><svg aria-hidden="true"><use href="#mas"/></svg>Nuevo diagnóstico</a> }
+    </div>
+    <div class="colas" aria-label="Accesos rápidos">
+        @if (tecnico)
+        {
+            <a href="/ordenes?autorizada=true&amp;estado=Recibida">Por iniciar</a>
+            <a href="/ordenes?estado=En%20reparaci%C3%B3n">En reparación</a>
+            <a href="/ordenes?autorizada=false">En espera del cliente</a>
+        }
+        else
+        {
+            <a href="/ordenes?autorizada=false">Presupuestos por aprobar</a>
+            <a href="/ordenes?estado=Lista">Listos para entregar</a>
+            <a href="/ordenes?estado=Entregada">Entregados</a>
+        }
     </div>
     <section class="panel">
         <form id="filtros" method="get" asp-action="Index">
             <label>Buscar<span class="entrada"><svg aria-hidden="true"><use href="#lupa"/></svg>
                 <input type="search" name="buscar" value="@filtro.Buscar" maxlength="100" placeholder="Cliente o vehículo"></span></label>
+            @if (!tecnico)
+            {
             <label>Responsable<input name="responsable" value="@filtro.Responsable" maxlength="80" placeholder="Cualquier nombre"></label>
+            }
             <label>Estado<select name="estado">
                 @foreach (var estado in estados) { <option selected="@(filtro.Estado == estado)">@estado</option> }
             </select></label>
@@ -38,22 +58,38 @@
         </div>
         @if (lista.Ordenes.Count == 0)
         {
-            <p id="vacio">No hay órdenes en esta página. Prueba con otros filtros.</p>
+            <p id="vacio">@(tecnico ? "Sin trabajos en esta vista. Usa Nuevo diagnóstico para presupuestar un vehículo." : "Sin órdenes en esta vista. Los presupuestos del técnico aparecerán aquí.")</p>
+        }
+        else if (tecnico)
+        {
+            <div class="tablero" id="filas">
+            @foreach (var o in lista.Ordenes)
+            {
+                <article class="tarjeta">
+                    <div class="linea"><small>OT #@o.Id</small><span class="etiqueta @(o.Autorizada ? "Lista" : "")">@(o.Estado == Orden.Entregada ? "Entregada" : o.Autorizada ? "Autorizada" : "En espera")</span></div>
+                    <h2>@o.Vehiculo</h2><p>@o.Trabajo</p>
+                    <small>Entrega · @(o.FechaPrometida?.ToString("d MMM", cultura) ?? "Por definir")</small>
+                    <div class="linea"><strong>@o.Completadas de @o.Cantidad reparaciones</strong><span>@o.Total.ToString("C0", cultura)</span></div>
+                    <progress aria-label="Reparaciones terminadas" value="@o.Completadas" max="@Math.Max(1,o.Cantidad)"></progress>
+                    <a class="boton @(o.Autorizada && o.Estado is not (Orden.Lista or Orden.Entregada) ? "principal" : "")" asp-action="Detalle" asp-route-id="@o.Id">@(o.Estado is Orden.Lista or Orden.Entregada ? "Ver detalle" : o.Autorizada ? "Actualizar reparaciones" : "Ver presupuesto")</a>
+                </article>
+            }
+            </div>
         }
         else
         {
-            <table aria-label="Órdenes de trabajo">
-                <thead><tr><th>Vehículo y cliente</th><th>Responsable</th><th>Fecha prometida</th><th>Estado</th><th>Presupuesto</th><th></th></tr></thead>
+            <table aria-label="Recepción y entrega">
+                <thead><tr><th>Vehículo y cliente</th><th>Presupuesto</th><th>Entrega</th><th>Progreso</th><th>Estado</th><th>Gestión</th></tr></thead>
                 <tbody id="filas">
                 @foreach (var o in lista.Ordenes)
                 {
                     <tr>
-                        <td><strong>@o.Vehiculo</strong><small>#@o.Id · @o.Cliente</small></td>
-                        <td data-titulo="Responsable">@o.Responsable</td>
-                        <td data-titulo="Fecha prometida">@o.FechaPrometida.ToString("d MMM yyyy", cultura)</td>
-                        <td data-titulo="Estado"><span class="etiqueta @o.Estado.Split(' ')[0]">@o.Estado</span></td>
-                        <td data-titulo="Presupuesto"><span class="@(o.Autorizada ? "aprobado" : "espera")">@(o.Autorizada ? "Autorizado" : "Por autorizar")</span></td>
-                        <td><a class="enlace" asp-action="Detalle" asp-route-id="@o.Id" aria-label="Ver orden @o.Id de @o.Cliente">Ver orden</a></td>
+                        <td><strong>@o.Vehiculo</strong><small>#@o.Id · @(o.Cliente == "" ? "Por registrar" : o.Cliente)</small></td>
+                        <td data-titulo="Presupuesto">@(o.Cantidad > 0 ? o.Total.ToString("C0", cultura) : "Sin desglose")</td>
+                        <td data-titulo="Entrega">@(o.FechaPrometida?.ToString("d MMM", cultura) ?? "Por definir")</td>
+                        <td data-titulo="Progreso">@o.Completadas de @o.Cantidad</td>
+                        <td data-titulo="Estado"><span class="etiqueta @o.Estado.Split(' ')[0]">@(o.Estado == Orden.Recibida ? o.Autorizada ? "Autorizada" : "Por aprobar" : o.Estado)</span></td>
+                        <td><a class="enlace" asp-action="Detalle" asp-route-id="@o.Id">@(o.Estado == Orden.Lista ? "Entregar" : o.Estado == Orden.Recibida && !o.Autorizada ? "Registrar" : "Ver ficha")</a></td>
                     </tr>
                 }
                 </tbody>

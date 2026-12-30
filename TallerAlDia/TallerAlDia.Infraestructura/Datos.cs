@@ -29,6 +29,14 @@ public class TallerDb(DbContextOptions<TallerDb> options) : DbContext(options)
         ordenes.Property(o => o.Trabajo).HasMaxLength(500);
         ordenes.Property(o => o.Responsable).HasMaxLength(80);
         ordenes.Property(o => o.Estado).HasMaxLength(30);
+        ordenes.Property(o => o.Codigo).HasMaxLength(20);
+        ordenes.HasIndex(o => o.Codigo).IsUnique();
+        ordenes.Property(o => o.Contacto).HasMaxLength(30);
+        ordenes.HasMany(o => o.Reparaciones).WithOne().HasForeignKey(r => r.OrdenId);
+        ordenes.Navigation(o => o.Reparaciones).HasField("reparaciones");
+        modelo.Entity<Reparacion>().ToTable("Reparaciones");
+        modelo.Entity<Reparacion>().Property(r => r.Descripcion).HasMaxLength(120);
+        modelo.Entity<Reparacion>().Property(r => r.Estado).HasMaxLength(20);
         ordenes.Property(o => o.Version).IsRowVersion();
         ordenes.HasMany(o => o.Historial).WithOne().HasForeignKey(e => e.OrdenId);
         ordenes.Navigation(o => o.Historial).HasField("historial");
@@ -47,10 +55,12 @@ public class TallerDb(DbContextOptions<TallerDb> options) : DbContext(options)
             usuario.Hash = hasher.HashPassword(usuario, "Taller!2026");
             Usuarios.Add(usuario);
         }
-        await new TallerAlDia.Infraestructura.RepositorioOrdenes(this).Agregar(new Orden {
-            Cliente = "Camila Soto", Vehiculo = "Kia Rio · ABCD12",
-            Trabajo = "Revisión de frenos", Responsable = "Daniel",
-            FechaPrometida = DateOnly.FromDateTime(DateTime.Today.AddDays(1))
-        }, "encargado");
+        var demo = new Orden {
+            Vehiculo = "Kia Rio · ABCD12", Responsable = "tecnico",
+            Trabajo = "Ruido al frenar y pérdida de potencia"
+        };
+        demo.Presupuestar("Cambiar pastillas de freno", 65000);
+        demo.Presupuestar("Reemplazar bujías del motor", 45000);
+        await new RepositorioOrdenes(this).Agregar(demo, "tecnico");
     }
 }
