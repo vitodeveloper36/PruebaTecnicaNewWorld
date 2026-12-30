@@ -57,6 +57,37 @@ public class Cambios(Servidor servidor) : IClassFixture<Servidor>
     }
 
     [Fact]
+    public async Task SoloEncargadoAutorizaYRegistraMedioAutorYFecha()
+    {
+        using var tecnico = await Sesion("tecnico");
+        using var encargado = await Sesion("encargado");
+        var url = await Crear(tecnico);
+        var orden = await tecnico.GetFromJsonAsync<Orden>(url);
+        var datos = new { medio = "Teléfono", orden!.Version };
+        var ruta = url + "/autorizacion";
+
+        await VerificarError(await tecnico.PutAsJsonAsync(ruta, datos), HttpStatusCode.Forbidden);
+        var intacta = await tecnico.GetFromJsonAsync<JsonElement>(url);
+        Assert.False(intacta.GetProperty("autorizada").GetBoolean());
+        Assert.Equal(orden.Version, intacta.GetProperty("version").GetBytesFromBase64());
+        Assert.Equal(1, intacta.GetProperty("historial").GetArrayLength());
+
+        var invalida = await encargado.PutAsJsonAsync(ruta, new { medio = "Otro", orden.Version });
+        var error = await VerificarError(invalida, HttpStatusCode.BadRequest);
+        Assert.True(error.GetProperty("errors").TryGetProperty("Medio", out _));
+        var inicio = DateTimeOffset.UtcNow;
+        Assert.Equal(HttpStatusCode.NoContent, (await encargado.PutAsJsonAsync(ruta, datos)).StatusCode);
+        await VerificarError(await encargado.PutAsJsonAsync(ruta, datos), HttpStatusCode.Conflict);
+        var actual = await tecnico.GetFromJsonAsync<JsonElement>(url);
+        Assert.True(actual.GetProperty("autorizada").GetBoolean());
+        var eventos = actual.GetProperty("historial");
+        Assert.Equal(2, eventos.GetArrayLength());
+        Assert.Equal("encargado", eventos[1].GetProperty("autor").GetString());
+        Assert.Equal("Presupuesto autorizado por Teléfono", eventos[1].GetProperty("accion").GetString());
+        Assert.InRange(eventos[1].GetProperty("fecha").GetDateTimeOffset(), inicio, DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
     public async Task RechazaEstadoYVersionInvalidos()
     {
         using var tecnico = await Sesion("tecnico");

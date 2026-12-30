@@ -10,6 +10,11 @@ public record NuevaOrden(
     [Required(ErrorMessage = "Indica el responsable."), MaxLength(80)] string Responsable,
     [Required(ErrorMessage = "Indica la fecha prometida.")] DateOnly? FechaPrometida);
 
+public record Autorizacion(
+    [Required, AllowedValues("Teléfono", "WhatsApp", "Correo", "Presencial",
+        ErrorMessage = "Indica cómo autorizó el cliente.")] string Medio,
+    [Required, Length(8, 8, ErrorMessage = "Recarga la orden para obtener su versión.")] byte[] Version);
+
 public record CambioEstado(
     [Required, AllowedValues("Recibida", "En reparación", "Lista", "Entregada",
         ErrorMessage = "Selecciona un estado válido.")] string Estado,
@@ -25,6 +30,18 @@ public class OrdenesController(TallerDb db) : ControllerBase
             .Include(o => o.Historial.OrderBy(e => e.Id))
             .SingleOrDefaultAsync(o => o.Id == id);
         return orden == null ? NotFound() : Ok(orden);
+    }
+
+    [Authorize(Roles = "Encargado"), HttpPut("{id:int}/autorizacion")]
+    public async Task<IActionResult> Autorizar(int id, Autorizacion datos)
+    {
+        var orden = await db.Ordenes.FindAsync(id);
+        if (orden == null) return NotFound();
+        if (!orden.Version.SequenceEqual(datos.Version)) return Conflict();
+        if (orden.Autorizada) return NoContent();
+
+        orden.Autorizada = true;
+        return await GuardarCambio(orden, $"Presupuesto autorizado por {datos.Medio}");
     }
 
     [HttpPut("{id:int}/estado")]
