@@ -12,11 +12,11 @@ Preparé la API en .NET 10 y creé las tablas de usuarios, órdenes e historial 
 
 Pasaron las **8 pruebas de integración de esta jornada**. Una de ellas provoca un fallo al guardar el historial y comprueba que tampoco se guarde la orden. También verifiqué que repetir la carga inicial no duplique usuarios ni órdenes.
 
-### Día 2 · 29 de diciembre — Planificado
+### Día 2 · Completado el 30 de diciembre
 
-Conectaré la interfaz web a la API para consultar pendientes, filtrar por responsable y autorización, ordenar por fecha prometida y actualizar estados. Solo el encargado podrá registrar la autorización del cliente.
+Implementé la web con ASP.NET Core MVC y vistas Razor. El encargado y el técnico pueden crear órdenes, consultar el historial, cambiar estados y filtrar las órdenes por cliente o vehículo, responsable, estado y autorización. El listado inicial excluye las entregadas y ordena por fecha prometida y número de orden. Solo el encargado registra la autorización del cliente y el medio de contacto.
 
-Comprobaré que la API rechace esa acción si la intenta un técnico (403) y que, si dos personas editan la misma versión de una orden, la segunda reciba un aviso de conflicto (409) sin sobrescribir el primer cambio. Compararé las consultas SQL al listar 1 y 50 órdenes para verificar que no se ejecute una consulta adicional por cada fila.
+La prueba de permisos devuelve 403 para el técnico. Si dos personas modifican la misma versión, la segunda recibe 409 y puede recargar la ficha. El listado ejecuta dos sentencias SQL tanto con una orden como con 50, una para el total y otra para la página.
 
 ### Día 3 · 30 de diciembre — Planificado
 
@@ -24,7 +24,7 @@ Probaré el arranque con un solo comando desde una copia limpia del repositorio 
 
 Completaré el manual con capturas reales y el README con las decisiones técnicas y las pruebas de cada requisito.
 
-## Clean Architecture
+## MVC y Clean Architecture
 
 La solución TallerAlDia.slnx agrupa cinco proyectos en la carpeta TallerAlDia.
 
@@ -33,7 +33,7 @@ La solución TallerAlDia.slnx agrupa cinco proyectos en la carpeta TallerAlDia.
 | TallerAlDia.Dominio | Orden, eventos y reglas de estado y autorización. Solo depende de .NET. |
 | TallerAlDia.Aplicacion | GestionOrdenes coordina los casos de uso, valida el rol y comprueba la versión. Define IRepositorioOrdenes e IAcceso. Depende de Dominio. |
 | TallerAlDia.Infraestructura | Implementa esos contratos con EF Core, SQL Server y verificación de contraseñas. Contiene las migraciones y la carga inicial. |
-| TallerAlDia.Web | Expone la API, administra la sesión y convierte resultados en respuestas HTTP. Program.cs conecta los servicios con sus implementaciones. |
+| TallerAlDia.Web | Controllers gestiona las solicitudes MVC, Models prepara los datos y Views genera el HTML con Razor. Controllers/Api expone la API REST. Ambos usan los mismos casos de uso y la misma sesión. Program.cs conecta los servicios con sus implementaciones. |
 | TallerAlDia.Tests | Comprueba la independencia del núcleo, las reglas y el comportamiento HTTP con SQL Server. |
 
 Al cambiar un estado, el controlador entrega los datos a GestionOrdenes. La aplicación consulta la orden a través del contrato y compara la versión leída. La orden registra el cambio en su historial. El repositorio guarda ambos cambios juntos y SQL Server verifica la versión de nuevo en la escritura. Si otra sesión ya guardó, la API devuelve 409.
@@ -46,17 +46,17 @@ Con SDK .NET 10, ejecutar desde la raíz:
 dotnet run --project TallerAlDia/TallerAlDia.Web
 ```
 
-Comprobar http://localhost:5086/api/salud.
+Abre [Taller al día](http://localhost:5086/). Usa `encargado` o `tecnico` con la contraseña local `Taller!2026`. El estado del servicio se consulta en [/api/salud](http://localhost:5086/api/salud).
 
 ## Ejecución local y pruebas
 
 Usa Windows con SDK .NET 10 y SQL Server en localhost con autenticación integrada y permiso de creación de bases. Para otra instancia configura ConnectionStrings__Taller en el entorno con una base exclusiva y TALLER_SQL_TEST para el servidor de pruebas. El perfil de desarrollo aplica migraciones y carga datos de ejemplo si la tabla de usuarios está vacía. Usa las cuentas de demostración solo en local.
 
-Ejecuta `dotnet test` desde la raíz. Cada grupo crea una base TallerAlDia_Test con sufijo aleatorio y elimina su propia base al terminar. La prueba de fallo restringe las inserciones del historial únicamente en esa base.
+Ejecuta `dotnet test` desde la raíz. Cada grupo de integración crea una base TallerAlDia_Test con sufijo aleatorio y elimina su propia base al terminar. La prueba de fallo restringe las inserciones del historial únicamente en esa base.
 
-## Probar la API del día 1
+## Probar la API REST
 
-Con el servidor en marcha, abre otra ventana de PowerShell. Elige `encargado` o `tecnico`. Ambos usan la clave de demostración `Taller!2026`. La sesión se conserva en una cookie HTTP. La interfaz web queda para el siguiente incremento.
+Con el servidor en marcha, abre otra ventana de PowerShell. Elige `encargado` o `tecnico`. Ambos usan la clave de demostración `Taller!2026`. La sesión se conserva en una cookie HTTP.
 
 ```powershell
 $api = 'http://localhost:5086/api'
@@ -73,11 +73,13 @@ El alta devuelve 201 y la dirección de consulta. El servidor determina el autor
 | Punto del núcleo | Dónde se demuestra en este incremento |
 |---|---|
 | 1. Transacción | TallerAlDia/TallerAlDia.Infraestructura/RepositorioOrdenes.cs y pruebas AltaYConsultaConAutorDeSesion y FalloDelHistorialRevierteLaOrden |
+| 2. Concurrencia | Orden.Version, GestionOrdenes.Modificar y SegundaEdicionDevuelve409YConservaElPrimerCambio |
+| 3. Listado | RepositorioOrdenes.Listar, FiltraOrdenaPorFechaDesempataPorIdYPagina y DosSentenciasIndependientesDelNumeroDeFilas |
 | 4. Validación | Errores.cs, Program.cs y pruebas ErrorUniforme y RechazaAnonimosYDatosIncompletos |
-| 5. Sesión con dos roles | Acceso.cs y SesionConRolYSalida. Queda pendiente la acción exclusiva y el 403 |
+| 5. Sesión con dos roles | SesionConRolYSalida, SoloEncargadoAutorizaYRegistraMedioAutorYFecha y LasVistasMuestranPermisosYRecuperacionDelConflicto |
 | 6 y 8. Migración y arranque | Migrations, Datos.cs y MigracionYDatosNoSeDuplican |
 | 7. Integración SQL Server | TallerAlDia/TallerAlDia.Tests/Servidor.cs |
 
 ## Uso de IA
 
-Usé Claude y ChatGPT para investigar y resolver dudas, y Codex para desarrollar la API, las pruebas y el README. Codex me sugirió PostgreSQL con Docker, pero elegí SQL Server porque ya lo tenía instalado.
+Usé Claude y ChatGPT para investigar y resolver dudas, y Codex para desarrollar la API, la web MVC, la separación por capas, las pruebas y el README. Codex me sugirió PostgreSQL con Docker, pero elegí SQL Server porque ya lo tenía instalado.
