@@ -20,9 +20,55 @@ public record CambioEstado(
         ErrorMessage = "Selecciona un estado válido.")] string Estado,
     [Required, Length(8, 8, ErrorMessage = "Recarga la orden para obtener su versión.")] byte[] Version);
 
+public class FiltroOrdenes
+{
+    [MaxLength(100)] public string? Buscar { get; set; }
+    [MaxLength(80)] public string? Responsable { get; set; }
+    [Required, AllowedValues("Pendientes", "Todas", "Recibida", "En reparación", "Lista", "Entregada",
+        ErrorMessage = "Selecciona un estado válido.")]
+    public string Estado { get; set; } = "Pendientes";
+    public bool? Autorizada { get; set; }
+    public bool Descendente { get; set; }
+    [Range(1, 1000000, ErrorMessage = "Página fuera de rango.")] public int Pagina { get; set; } = 1;
+    [Range(1, 50, ErrorMessage = "Solicita entre 1 y 50 órdenes.")] public int Tamano { get; set; } = 10;
+}
+
 [Authorize, ApiController, Route("api/ordenes")]
 public class OrdenesController(TallerDb db) : ControllerBase
 {
+    [HttpGet]
+    public async Task<IActionResult> Listar([FromQuery] FiltroOrdenes filtro)
+    {
+        var consulta = db.Ordenes.AsNoTracking();
+        consulta = filtro.Estado switch
+        {
+            "Pendientes" => consulta.Where(o => o.Estado != "Entregada"),
+            "Todas" => consulta,
+            _ => consulta.Where(o => o.Estado == filtro.Estado)
+        };
+        if (!string.IsNullOrWhiteSpace(filtro.Responsable))
+            consulta = consulta.Where(o => o.Responsable.Contains(filtro.Responsable.Trim()));
+        if (filtro.Autorizada.HasValue)
+            consulta = consulta.Where(o => o.Autorizada == filtro.Autorizada.Value);
+        if (!string.IsNullOrWhiteSpace(filtro.Buscar))
+        {
+            var texto = filtro.Buscar.Trim();
+            consulta = consulta.Where(o => o.Cliente.Contains(texto) || o.Vehiculo.Contains(texto));
+        }
+
+        var total = await consulta.CountAsync();
+        var ordenadas = filtro.Descendente
+            ? consulta.OrderByDescending(o => o.FechaPrometida)
+            : consulta.OrderBy(o => o.FechaPrometida);
+        var ordenes = await ordenadas.ThenBy(o => o.Id)
+            .Skip((filtro.Pagina - 1) * filtro.Tamano).Take(filtro.Tamano)
+            .Select(o => new {
+                o.Id, o.Cliente, o.Vehiculo, o.Trabajo, o.Responsable,
+                o.FechaPrometida, o.Estado, o.Autorizada
+            }).ToListAsync();
+        return Ok(new { total, filtro.Pagina, filtro.Tamano, ordenes });
+    }
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Consultar(int id)
     {

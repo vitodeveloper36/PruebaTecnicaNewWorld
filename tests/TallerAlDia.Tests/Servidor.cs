@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 public class Servidor : WebApplicationFactory<Program>
@@ -11,9 +12,13 @@ public class Servidor : WebApplicationFactory<Program>
         "Server=localhost;Integrated Security=True;TrustServerCertificate=True")
     { InitialCatalog = $"TallerAlDia_Test_{Guid.NewGuid():N}" }.ConnectionString;
 
+    public int Sentencias { get; private set; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.ConfigureServices(services => services.ConfigureDbContext<TallerDb>(options =>
+            options.LogTo(_ => Sentencias++, [RelationalEventId.CommandExecuted])));
         builder.UseSetting("ConnectionStrings:Taller", cadena);
     }
 
