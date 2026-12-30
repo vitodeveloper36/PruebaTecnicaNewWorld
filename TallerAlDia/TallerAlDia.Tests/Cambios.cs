@@ -128,6 +128,28 @@ public class Cambios(Servidor servidor) : IClassFixture<Servidor>
     }
 
     [Fact]
+    public async Task ElCatalogoExigeSuTarifaYPermiteTrabajosManuales()
+    {
+        using var tecnico = await Sesion("tecnico");
+        object Presupuesto(int precio) => new {
+            vehiculo = "Mazda", trabajo = "Mantención",
+            reparaciones = new[] {
+                new { descripcion = "Cambiar bujías", precio },
+                new { descripcion = "Trabajo especial", precio = 12345 }
+            }
+        };
+        var invalido = await tecnico.PostAsJsonAsync("/api/ordenes", Presupuesto(1));
+        var error = await VerificarError(invalido, HttpStatusCode.BadRequest);
+        Assert.True(error.GetProperty("errors").TryGetProperty("Reparaciones[0].Precio", out _));
+
+        var tarifa = Aplicacion.Catalogo.PrecioDe("Cambiar bujías")!.Value;
+        var alta = await tecnico.PostAsJsonAsync("/api/ordenes", Presupuesto(tarifa));
+        Assert.Equal(HttpStatusCode.Created, alta.StatusCode);
+        var consulta = await tecnico.GetFromJsonAsync<JsonElement>(alta.Headers.Location);
+        Assert.Equal(tarifa + 12345, consulta.GetProperty("total").GetInt64());
+    }
+
+    [Fact]
     public async Task RechazaPresupuestoInvalidoYAltaDelEncargado()
     {
         using var tecnico = await Sesion("tecnico");

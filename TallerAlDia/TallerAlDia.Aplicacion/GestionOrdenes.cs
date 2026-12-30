@@ -17,7 +17,7 @@ public sealed class GestionOrdenes(IRepositorioOrdenes repositorio)
             Vehiculo = datos.Vehiculo.Trim(), Trabajo = datos.Trabajo.Trim(), Responsable = cuenta.Nombre
         };
         foreach (var item in datos.Reparaciones)
-            orden.Presupuestar(item.Descripcion, item.Precio!.Value);
+            orden.Presupuestar(item.Descripcion, Catalogo.PrecioDe(item.Descripcion) ?? item.Precio!.Value);
         await repositorio.Agregar(orden, cuenta.Nombre);
         return orden;
     }

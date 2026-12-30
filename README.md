@@ -16,7 +16,7 @@ Pasaron las **8 pruebas de integración de esta jornada**. Una de ellas provoca 
 
 Implementé la web con ASP.NET Core MVC y vistas Razor. Los dos perfiles comparten el historial y el listado paginado. Cada uno dispone de acciones distintas.
 
-1. El técnico inicia un diagnóstico con vehículo, patente y síntomas. Puede escoger varios trabajos del [catálogo de 80 reparaciones](REPARACIONES.md) o escribir otros. Ingresa los precios en pesos chilenos y envía el presupuesto a recepción.
+1. El técnico inicia un diagnóstico con vehículo, patente y síntomas. Puede escoger varios trabajos del [catálogo de 80 reparaciones](REPARACIONES.md) o escribir otros. Cada selección carga su tarifa fija de demostración en pesos chilenos. El técnico ingresa el precio solo para trabajos fuera del catálogo y envía el presupuesto a recepción. Las tarifas se definen en `TallerAlDia/TallerAlDia.Aplicacion/Catalogo.cs` y las órdenes guardan el precio vigente al crearse.
 2. El encargado registra el nombre del cliente, teléfono, fecha prometida y medio de aceptación. La autorización abarca el presupuesto completo. La aplicación genera un código de seguimiento de 20 caracteres para entregar al cliente.
 3. El técnico inicia y termina cada reparación. El avance corresponde a las reparaciones terminadas sobre el total. Cuando terminan todas, la orden queda lista y el encargado puede registrar la entrega.
 4. El cliente consulta [Seguimiento](http://localhost:5086/seguimiento) sin iniciar sesión. El código permite ver las reparaciones, importes, avance y fecha. Debe compartirse solo con el cliente. La dirección local solo funciona en el equipo que ejecuta la aplicación.

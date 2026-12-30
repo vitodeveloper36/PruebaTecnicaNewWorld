@@ -27,6 +27,19 @@ if (partidas) {
     const filas = () => [...partidas.children];
     const modelo = partidas.firstElementChild?.cloneNode(true);
 
+    const tarifas = new Map([...document.querySelectorAll('.opcion')].map(opcion =>
+        [opcion.querySelector('span').textContent.trim().toLowerCase(), opcion.dataset.precio]));
+
+    function aplicarTarifa(fila) {
+        const nombre = fila.querySelector('input').value.trim().toLowerCase();
+        const precio = fila.querySelector('input[type=number]');
+        const tarifa = tarifas.get(nombre);
+        if (tarifa) precio.value = tarifa;
+        else if (precio.readOnly) precio.value = '';
+        precio.readOnly = !!tarifa;
+        precio.title = tarifa ? 'Tarifa fija del catálogo' : 'Precio del trabajo manual';
+    }
+
     function recalcular() {
         const total = filas().reduce((s, fila) => s + (+fila.querySelector('input[type=number]').value || 0), 0);
         document.querySelector('#suma').textContent = clp.format(total);
@@ -64,24 +77,35 @@ if (partidas) {
             c.nextElementSibling.textContent = '';
         });
         fila.querySelector('input').value = nombre;
-        aviso.textContent = nombre ? 'Agregado · ' + nombre : '';
-        fila.querySelector(nombre ? 'input[type=number]' : 'input').focus();
+        aplicarTarifa(fila);
         recalcular();
+        if (nombre) {
+            aviso.textContent = nombre + ' · Total ' + document.querySelector('#suma').textContent;
+        } else {
+            aviso.textContent = '';
+            fila.querySelector('input').focus();
+        }
     }
 
     document.querySelector('#agregar').onclick = () => agregar();
-    partidas.addEventListener('input', recalcular);
+    partidas.addEventListener('input', e => {
+        if (e.target.type !== 'number') aplicarTarifa(e.target.closest('.partida'));
+        aviso.textContent = '';
+        recalcular();
+    });
     partidas.addEventListener('click', e => {
         if (!e.target.matches('.quitar')) return;
         const fila = e.target.closest('.partida');
+        aviso.textContent = '';
         if (filas().length === 1) {
             fila.querySelectorAll('input').forEach(c => c.value = '');
+            aplicarTarifa(fila);
             fila.querySelector('input').focus();
         } else fila.remove();
         numerar();
     });
     for (const opcion of document.querySelectorAll('.opcion')) {
-        opcion.onclick = () => agregar(opcion.textContent.trim());
+        opcion.onclick = () => agregar(opcion.querySelector('span').textContent.trim());
     }
     buscar.oninput = () => {
         const texto = normalizar(buscar.value.trim());
@@ -100,6 +124,7 @@ if (partidas) {
         }
         document.querySelector('#sinResultados').hidden = visibles > 0;
     };
+    filas().forEach(aplicarTarifa);
     numerar();
 }
 const copiar = document.querySelector('#copiar');

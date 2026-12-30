@@ -23,13 +23,13 @@
                 </div>
             }
             </div>
-            <button class="enlace" id="agregar" type="button">+ Agregar otra reparación</button>
-            <div class="linea suma">Total <strong id="suma" aria-live="polite">$0</strong></div>
+            <button class="enlace" id="agregar" type="button">+ Agregar trabajo manual</button>
+            <div class="linea suma">Total <strong id="suma">$0</strong></div>
             <button class="principal">Enviar a recepción</button>
         </form>
         <section class="panel bloque" id="catalogo">
             <h2>Reparaciones frecuentes</h2>
-            <p>Elige los trabajos para agregarlos al presupuesto.</p>
+            <p>Tarifas fijas de demostración en pesos chilenos. Selecciona una reparación para sumar su precio.</p>
             <label>Buscar en el catálogo<input id="buscarTrabajo" type="search" placeholder="Frenos, motor, bujías…"></label>
             <div id="grupos">
             @foreach (var grupo in Catalogo.Trabajos)
@@ -38,7 +38,10 @@
                     <summary>@grupo.Key <small>@grupo.Value.Length</small></summary>
                     @foreach (var trabajo in grupo.Value)
                     {
-                        <button class="opcion" type="button">@trabajo</button>
+                        <button class="opcion" type="button" data-precio="@trabajo.Precio">
+                            <span>@trabajo.Descripcion</span>
+                            <strong>@trabajo.Precio.ToString("C0", CultureInfo.GetCultureInfo("es-CL"))</strong>
+                        </button>
                     }
                 </details>
             }

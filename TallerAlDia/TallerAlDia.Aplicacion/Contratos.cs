@@ -29,12 +29,18 @@ public interface IRepositorioOrdenes
     Task<bool> Guardar(Orden orden);
 }
 
-public class ItemPresupuesto
+public class ItemPresupuesto : IValidatableObject
 {
     [Required(ErrorMessage = "Describe la reparación."), MaxLength(120)]
     public string Descripcion { get; set; } = "";
     [Required(ErrorMessage = "Indica el valor."), Range(1, 999999999, ErrorMessage = "Ingresa un precio positivo en pesos.")]
     public int? Precio { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext contexto)
+    {
+        if (Catalogo.PrecioDe(Descripcion) is int tarifa && Precio != tarifa)
+            yield return new ValidationResult("El precio debe coincidir con la tarifa del catálogo.", [nameof(Precio)]);
+    }
 }
 
 public class NuevaOrden : IValidatableObject
