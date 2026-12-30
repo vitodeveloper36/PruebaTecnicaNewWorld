@@ -18,6 +18,7 @@ public class Orden
     [MaxLength(80)] public required string Responsable { get; set; }
     public DateOnly FechaPrometida { get; set; }
     [MaxLength(30)] public string Estado { get; set; } = "Recibida";
+    [Timestamp] public byte[] Version { get; set; } = [];
     public bool Autorizada { get; set; }
     public List<Evento> Historial { get; } = [];
 }

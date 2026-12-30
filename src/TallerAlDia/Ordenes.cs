@@ -10,6 +10,11 @@ public record NuevaOrden(
     [Required(ErrorMessage = "Indica el responsable."), MaxLength(80)] string Responsable,
     [Required(ErrorMessage = "Indica la fecha prometida.")] DateOnly? FechaPrometida);
 
+public record CambioEstado(
+    [Required, AllowedValues("Recibida", "En reparación", "Lista", "Entregada",
+        ErrorMessage = "Selecciona un estado válido.")] string Estado,
+    [Required, Length(8, 8, ErrorMessage = "Recarga la orden para obtener su versión.")] byte[] Version);
+
 [Authorize, ApiController, Route("api/ordenes")]
 public class OrdenesController(TallerDb db) : ControllerBase
 {
@@ -20,6 +25,33 @@ public class OrdenesController(TallerDb db) : ControllerBase
             .Include(o => o.Historial.OrderBy(e => e.Id))
             .SingleOrDefaultAsync(o => o.Id == id);
         return orden == null ? NotFound() : Ok(orden);
+    }
+
+    [HttpPut("{id:int}/estado")]
+    public async Task<IActionResult> CambiarEstado(int id, CambioEstado datos)
+    {
+        var orden = await db.Ordenes.FindAsync(id);
+        if (orden == null) return NotFound();
+        if (!orden.Version.SequenceEqual(datos.Version)) return Conflict();
+        if (orden.Estado == datos.Estado) return NoContent();
+
+        orden.Estado = datos.Estado;
+        return await GuardarCambio(orden, $"Estado cambiado a {orden.Estado}");
+    }
+
+    private async Task<IActionResult> GuardarCambio(Orden orden, string accion)
+    {
+        orden.Historial.Add(new Evento { Autor = User.Identity!.Name!, Accion = accion });
+        try
+        {
+            // EF comprueba la versión en el UPDATE y guarda el evento en la misma transacción.
+            await db.SaveChangesAsync();
+            return NoContent();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict();
+        }
     }
 
     [HttpPost]
