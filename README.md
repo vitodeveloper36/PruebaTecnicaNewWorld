@@ -8,13 +8,20 @@ El encargado de un taller necesita saber qué vehículo debe entregar, quién es
 
 ### Día 1 · 28 de diciembre — Completado
 
-Preparé la API en .NET 10 y creé las tablas de usuarios, órdenes e historial mediante una migración de EF Core en SQL Server. El encargado y el técnico ya pueden iniciar sesión, crear una orden y consultar su historial desde la API.
+Preparé la API en .NET 10 y creé las tablas de usuarios, órdenes e historial mediante una migración de EF Core en SQL Server. La primera versión incluyó sesiones, alta de órdenes e historial desde la API.
 
 Pasaron las **8 pruebas de integración de esta jornada**. Una de ellas provoca un fallo al guardar el historial y comprueba que tampoco se guarde la orden. También verifiqué que repetir la carga inicial no duplique usuarios ni órdenes.
 
 ### Día 2 · Completado el 30 de diciembre
 
-Implementé la web con ASP.NET Core MVC y vistas Razor. El encargado y el técnico pueden crear órdenes, consultar el historial, cambiar estados y filtrar las órdenes por cliente o vehículo, responsable, estado y autorización. El listado inicial excluye las entregadas y ordena por fecha prometida y número de orden. Solo el encargado registra la autorización del cliente y el medio de contacto.
+Implementé la web con ASP.NET Core MVC y vistas Razor. Los dos perfiles comparten el historial y el listado paginado. Cada uno dispone de acciones distintas.
+
+1. El técnico inicia un diagnóstico con vehículo, patente y síntomas. Puede escoger varios trabajos del [catálogo de 80 reparaciones](REPARACIONES.md) o escribir otros. Ingresa los precios en pesos chilenos y envía el presupuesto a recepción.
+2. El encargado registra el nombre del cliente, teléfono, fecha prometida y medio de aceptación. La autorización abarca el presupuesto completo. La aplicación genera un código de seguimiento de 20 caracteres para entregar al cliente.
+3. El técnico inicia y termina cada reparación. El avance corresponde a las reparaciones terminadas sobre el total. Cuando terminan todas, la orden queda lista y el encargado puede registrar la entrega.
+4. El cliente consulta [Seguimiento](http://localhost:5086/seguimiento) sin iniciar sesión. El código permite ver las reparaciones, importes, avance y fecha. Debe compartirse solo con el cliente. La dirección local solo funciona en el equipo que ejecuta la aplicación.
+
+Las órdenes anteriores sin desglose conservan su historial. El MVP no contempla aprobación parcial, cobros ni avisos automáticos.
 
 La prueba de permisos devuelve 403 para el técnico. Si dos personas modifican la misma versión, la segunda recibe 409 y puede recargar la ficha. El listado ejecuta dos sentencias SQL tanto con una orden como con 50, una para el total y otra para la página.
 
@@ -54,21 +61,18 @@ Usa Windows con SDK .NET 10 y SQL Server en localhost con autenticación integra
 
 Ejecuta `dotnet test` desde la raíz. Cada grupo de integración crea una base TallerAlDia_Test con sufijo aleatorio y elimina su propia base al terminar. La prueba de fallo restringe las inserciones del historial únicamente en esa base.
 
-## Probar la API REST
+## API REST
 
-Con el servidor en marcha, abre otra ventana de PowerShell. Elige `encargado` o `tecnico`. Ambos usan la clave de demostración `Taller!2026`. La sesión se conserva en una cookie HTTP.
+Inicia sesión con `POST /api/sesion` enviando usuario y clave en JSON. Conserva la cookie en las siguientes peticiones. Ambas cuentas pueden consultar `GET /api/ordenes` y `GET /api/ordenes/{id}`. Usa el campo `version` de la consulta más reciente para cada modificación.
 
-```powershell
-$api = 'http://localhost:5086/api'
-Invoke-RestMethod "$api/sesion" -Method Post -ContentType application/json -Body '{"usuario":"tecnico","clave":"Taller!2026"}' -SessionVariable taller
-Invoke-RestMethod "$api/ordenes/1" -WebSession $taller | ConvertTo-Json -Depth 4
-$datos = @{ cliente='Elena Paz'; vehiculo='Suzuki Swift'; trabajo='Cambio de aceite'; responsable='Daniel'; fechaPrometida='2027-01-04' }
-$orden = Invoke-RestMethod "$api/ordenes" -WebSession $taller -Method Post -ContentType application/json -Body ($datos | ConvertTo-Json)
-Invoke-RestMethod "$api/ordenes/$($orden.id)" -WebSession $taller | ConvertTo-Json -Depth 4
-Invoke-RestMethod "$api/sesion" -Method Delete -WebSession $taller
-```
+| Rol | Operación | Datos del cuerpo JSON |
+|---|---|---|
+| Técnico | POST /api/ordenes | vehiculo, trabajo, reparaciones (lista con descripcion y precio) |
+| Encargado | PUT /api/ordenes/{id}/autorizacion | cliente, contacto, fechaPrometida, medio, aceptado, version |
+| Técnico | POST /api/ordenes/{id}/reparaciones/{tarea}/avanzar | version |
+| Encargado | PUT /api/ordenes/{id}/entrega | version |
 
-El alta devuelve 201 y la dirección de consulta. El servidor determina el autor desde la sesión y crea la orden sin autorización. Al fallar la segunda escritura, se descarta la transacción completa. Las respuestas de error incluyen status, title y errors.
+La creación guarda la orden, sus reparaciones y el historial en una transacción. Si falla el registro del evento, se revierten las demás escrituras.
 
 | Punto del núcleo | Dónde se demuestra en este incremento |
 |---|---|
